@@ -1,6 +1,6 @@
 // MarshCount - service worker: tiene l'app disponibile senza connessione e mostra le notifiche push.
 // Se pubblichi una nuova versione dei file, cambia il numero qui sotto.
-const CACHE = "marshcount-v41";
+const CACHE = "marshcount-v49";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -39,21 +39,32 @@ self.addEventListener("push", (e) => {
   } catch (err) {
     try { d = { body: e.data.text() }; } catch (x) { d = {}; }
   }
-  e.waitUntil(self.registration.showNotification(d.title || "MarshCount", {
+  const opt = {
     body: d.body || "",
     icon: "icon-192.png",
     badge: "icon-192.png",
     tag: d.tag || undefined,
-    data: { url: d.url || "./" }
-  }));
+    data: { url: d.url || "./", ck: d.ck || "" }
+  };
+  // biscotto con penitenza: pulsanti Accetta / Rifiuta (Android; su iPhone le app web non li mostrano e si risponde nell'app)
+  if (d.act === "1" && d.ck) { opt.actions = [{ action: "accept", title: "Accetta" }, { action: "refuse", title: "Rifiuta" }]; opt.requireInteraction = true; }
+  e.waitUntil(self.registration.showNotification(d.title || "MarshCount", opt));
 });
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || "./";
+  const nd = e.notification.data || {};
+  let url = nd.url || "./";
+  const act = e.action === "accept" || e.action === "refuse" ? e.action : "";
+  if (nd.ck && act) url += (url.indexOf("?") >= 0 ? "&" : "?") + "a=" + act;   // l'app applica la scelta appena si apre
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) { if ("focus" in c) return c.focus(); }
+      for (const c of list) {
+        if ("focus" in c) {
+          if (nd.ck) c.postMessage({ type: "ck", ck: nd.ck, a: act });          // app già aperta: le diciamo quale biscotto e cosa fare
+          return c.focus();
+        }
+      }
       return self.clients.openWindow(url);
     })
   );

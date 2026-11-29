@@ -78,6 +78,26 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;font-family:ui
 .fun{display:inline-block;padding:8px 14px;border-radius:999px;background:var(--av);font-weight:600;margin-top:4px}
 .desc{white-space:pre-wrap;line-height:1.5;margin-top:18px}
 textarea.bio{font-family:inherit;font-size:1rem;min-height:120px;background:var(--card)}
+.skm{margin-top:4px}
+.ckb{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.ckr{align-items:flex-start}
+.skc{margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+.skc h3{margin:0 0 10px;font-size:1.05rem}
+.skt{font-weight:700;margin-bottom:10px}
+.skr{margin-top:10px}
+.skc .skh{font-size:1rem;white-space:normal}
+.skc .skbar{height:10px;margin-top:4px}
+.skj{font-size:.86rem;color:var(--muted);margin-top:3px}
+.skg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:6px}
+.skh{display:flex;justify-content:space-between;gap:4px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.skh span{overflow:hidden;text-overflow:ellipsis}
+.skbar{height:6px;border-radius:999px;background:var(--av);overflow:hidden;margin-top:3px}
+.skbar>i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.ske{display:flex;align-items:center;gap:10px;margin-top:8px}
+.ske input[type=range]{flex:1;accent-color:var(--accent)}
+.ske b{min-width:2.6em;text-align:right}
+.ske>span{width:7.6em;flex:none}
+.ske.unset input[type=range]{opacity:.45}
 .rk{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
 .rk b{color:var(--accent)}
 .rrow{display:flex;align-items:center;gap:12px}
@@ -552,6 +572,7 @@ function namesOk() {
 function go(screen, id) { view = { screen: screen, id: id || null }; msgText = ""; SYNC.keepOpen = false; render(); window.scrollTo(0, 0); }
 function render() {
   var app = $("app"); app.innerHTML = "";
+  if (CKP) ckTry();                                                     // aperto da una notifica di un biscotto
   if (!authGet()) renderLogin(app);
   else if (view.screen === "new" && isAdmin()) renderNew(app);
   else if (view.screen === "fish" && isAdmin()) renderFish(app);
@@ -559,7 +580,7 @@ function render() {
   else if (view.screen === "profile") renderProfile(app);
   else if (view.screen === "event") renderEvent(app);
   else renderHome(app);
-  app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v 3.7.0"));
+  app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v 3.11.1"));
 }
 function pairsBlock(pairs) {
   var box = el("div", "pairs");
@@ -641,6 +662,7 @@ function renderHome(app) {
     tx.appendChild(el("div", "t", name || "Senza nome"));
     var fun = (state.bios[i] && state.bios[i].fun) || "";
     if (fun) tx.appendChild(el("div", "m", "\ud83c\udfad " + fun));
+    tx.appendChild(skMini(state.bios[i]));                                            // scheda tecnica (compatta)
     c.appendChild(tx);
     c.onclick = function () { profEdit = false; go("profile", String(i)); };
     ps.appendChild(c);
@@ -671,8 +693,8 @@ function renderNew(app) {
   var s = el("input"); s.type = "date"; s.id = "evstart"; s.value = today();
   var l3 = el("label", "f", "Data di fine"); l3.htmlFor = "evend";
   var e = el("input"); e.type = "date"; e.id = "evend"; e.value = today();
-  s.onchange = function () { if (e.value < s.value) e.value = s.value; awBox.redraw(); };
-  e.onchange = function () { awBox.redraw(); };
+  s.onchange = function () { if (e.value < s.value) e.value = s.value; awBox.redraw(); updOne(); };
+  e.onchange = function () { awBox.redraw(); updOne(); };
   var err = el("div", "err"); err.setAttribute("role", "alert");
   var b = el("button", "btn main", "Crea evento"); b.style.marginTop = "20px";
   b.onclick = function () {
@@ -686,6 +708,11 @@ function renderNew(app) {
     if (awOn && rg.some(function (d) { return !hoursOk(awDraft.hours[d]); })) { err.textContent = "Controlla gli orari: in ogni giorno l\u2019ora di fine deve venire dopo quella di inizio."; return; }
     var ev = { id: Date.now().toString(36), name: name, start: s.value, end: e.value, days: {}, fish: ids.slice(), players: pls.slice(), mode5: pls.length === 5 ? m5 : "2v2v1" };
     if (awOn) { ev.allWith = true; ev.hours = {}; rg.forEach(function (d) { ev.hours[d] = { from: awDraft.hours[d].from, to: awDraft.hours[d].to }; }); }
+    else if (rg.length === 1) {                                                  // evento di un giorno: orario di pesca (serve ai biscotti)
+      var oh = { from: oa.value, to: oz.value };
+      if (!hoursOk(oh)) { err.textContent = "Controlla l\u2019orario: l\u2019ora di fine deve venire dopo quella di inizio."; return; }
+      ev.hours = {}; ev.hours[rg[0]] = oh;
+    }
     if (abc.checked) ev.borghese = true;                                         // Alessandro Borghese Edition
     events.push(ev); saveEvents(); go("event", ev.id);
   };
@@ -700,8 +727,22 @@ function renderNew(app) {
   function updM5() { mbox.style.display = pls.length === 5 ? "" : "none"; }
   var awDraft = { allWith: false, hours: {} };
   var awBox = awEditor(awDraft, function () { return s.value && e.value && e.value >= s.value ? range(s.value, e.value) : []; },
-    function () { return pls.length; }, function () {});
-  var pp = playerPicker(pls, function () { updM5(); awBox.redraw(); }); updM5();
+    function () { return pls.length; }, function () { updOne(); });
+  var pp = playerPicker(pls, function () { updM5(); awBox.redraw(); updOne(); }); updM5();
+  // evento di un giorno: orario di pesca (i biscotti della fortuna arrivano dentro questo orario)
+  var one = el("div"); one.style.marginTop = "14px";
+  one.appendChild(el("label", "f", "Orario di pesca"));
+  var ohr = el("div", "hrow");
+  ohr.appendChild(el("span", "", "Dalle"));
+  var oa = el("input"); oa.type = "time"; oa.id = "evfrom"; oa.value = "08:00"; oa.setAttribute("aria-label", "Inizio pesca");
+  var oz = el("input"); oz.type = "time"; oz.id = "evto"; oz.value = "20:00"; oz.setAttribute("aria-label", "Fine pesca");
+  ohr.appendChild(oa); ohr.appendChild(el("span", "", "alle")).style.flex = "none"; ohr.appendChild(oz);
+  one.appendChild(ohr);
+  one.appendChild(el("p", "note", "I biscotti della fortuna arrivano dentro questo orario."));
+  function updOne() {                                                            // solo per un giorno, e non se gli orari li chiede gi\u00e0 \u00abTutti con tutti\u00bb
+    var oneDay = s.value && s.value === e.value, aw = awDraft.allWith && awTurns(pls.length) > 0;
+    one.style.display = oneDay && !aw ? "" : "none";
+  }
   var abl = el("label", "pick"); abl.style.marginTop = "14px";                  // Alessandro Borghese Edition: per ora solo la casella
   var abc = el("input"); abc.type = "checkbox"; abc.id = "abchk";
   var abw = el("div"); abw.appendChild(el("span", "", "Alessandro Borghese Edition"));
@@ -709,7 +750,8 @@ function renderNew(app) {
   abw.appendChild(abn); abl.appendChild(abc); abl.appendChild(abw);
   var l4 = el("label", "f", "Pesci pescabili (opzionale)");
   var pk = fishPicker(ids, function () {}, false);
-  [l1, n, l2, s, l3, e, l0, nt0, pp, mbox, awBox, abl, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
+  [l1, n, l2, s, l3, e, l0, nt0, pp, mbox, awBox, one, abl, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
+  updOne();
 }
 
 // Casella «Tutti pescano con tutti» + orari di pesca giorno per giorno. o = { allWith, hours } (bozza o evento).
@@ -723,7 +765,6 @@ function awEditor(o, days, npl, onSave) {
   lb.appendChild(cb); lb.appendChild(tx); box.appendChild(lb);
   var rows = el("div"), err = el("div", "err"); err.setAttribute("role", "alert");
   box.appendChild(rows); box.appendChild(err);
-  if (!o.hours) o.hours = {};
   cb.onchange = function () { o.allWith = cb.checked; redraw(); onSave(); };
   function redraw() {
     var n = npl(), N = awTurns(n), ds = days();
@@ -734,6 +775,7 @@ function awEditor(o, days, npl, onSave) {
       ? "Con " + n + " pescatori servono " + N + " turni: con " + ds.length + " giorni basta un turno al giorno, le coppie cambiano ogni mattina."
       : "Con " + n + " pescatori servono " + N + " turni. Le ore di pesca qui sotto si dividono in " + N + " turni uguali; un turno pu\u00f2 continuare il giorno dopo.";
     if (!o.allWith) return;
+    if (!o.hours) o.hours = {};                                         // solo quando servono davvero (prima: vuoto su ogni evento aperto)
     var first = ds[0], base = (o.hours[first] && hoursOk(o.hours[first])) ? o.hours[first] : AW_DEF, tot = 0;
     ds.forEach(function (d) {
       if (!hoursOk(o.hours[d])) o.hours[d] = { from: base.from, to: base.to };
@@ -838,6 +880,7 @@ function renderEvent(app) {
     da.className = "awd";
     app.appendChild(da);
   }
+  if (adm) app.appendChild(msgBox(ev));                                      // messaggio scritto a mano ai partecipanti
   var plan = awPlan(ev);
   if (plan) app.appendChild(el("p", "note", plan.daily
     ? "Tutti pescano con tutti: bastano " + plan.N + " turni e l\u2019evento dura " + plan.days.length + " giorni, quindi un turno al giorno con coppie sempre nuove."
@@ -1179,6 +1222,82 @@ function renderFish(app) {
 }
 
 // ---------- PROFILO ----------
+// ---------- SCHEDA TECNICA (skill dei pescatori, voti della giuria: solo amministratori) ----------
+// bios[i].skills = { tec: "secca"|"ninfa"|"streamer"|"cane"|"spinning", ferrata, cappotto, camminata, aperitivo (0-100) }; ogni voce \u00e8 facoltativa
+var SK_TEC = [["secca", "Secca", "\ud83e\udeb6"], ["ninfa", "Ninfa", "\ud83d\udc1b"], ["streamer", "Streamer", "\ud83d\udc1f"], ["cane", "Cane", "\ud83d\udc15"], ["spinning", "Spinning", "\ud83c\udf00"]];
+var SK_LIST = [
+  ["ferrata", "Ferrata", "\u26a1", ["Ferra quando il pesce \u00e8 gi\u00e0 tornato a casa.", "Ferrata onesta: una su due tiene.", "Ferrata da manuale: il pesce non fa in tempo a pentirsi."]],
+  ["cappotto", "Cappotto", "\ud83e\udde5", ["Il cappotto lo vede solo in vetrina.", "Ogni tanto se lo infila, d\u2019estate e d\u2019inverno.", "Cappotto su misura: torna a mani vuote, ma con stile."]],
+  ["camminata", "Camminata", "\ud83e\udd7e", ["Dal parcheggio al primo sasso, e l\u00ec resta.", "Cammina il giusto: fino al buco buono e poi al grotto.", "Risale la valle come un camoscio con gli stivali."]],
+  ["aperitivo", "Aperitivo", "\ud83c\udf77", ["Un bicchiere e mezzo, poi gazzosa.", "Puntuale all\u2019aperitivo, senza esagerare (quasi mai).", "All\u2019aperitivo non manca mai: il vero campione del gruppo."]]
+];
+function skVal(v) { var n = Number(v); return v === undefined || v === null || v === "" || !isFinite(n) ? null : Math.max(0, Math.min(100, Math.round(n))); }
+// scheda completa nella pagina del profilo (sotto foto e descrizione)
+function skCard(bio) {
+  var sk = (bio && bio.skills) || {}, box = el("div", "skc");
+  box.appendChild(el("h3", "", "\ud83d\udccb Scheda tecnica"));
+  var tec = SK_TEC.filter(function (t) { return t[0] === sk.tec; })[0];
+  var any = !!tec || SK_LIST.some(function (x) { return skVal(sk[x[0]]) !== null; });
+  if (!any) { box.appendChild(el("p", "note", "Scheda tecnica in arrivo: la giuria sta ancora deliberando (davanti a un bicchiere).")); return box; }
+  if (tec) box.appendChild(el("div", "skt", "Tecnica preferita: " + tec[2] + " " + tec[1]));
+  SK_LIST.forEach(function (x) {
+    var v = skVal(sk[x[0]]); if (v === null) return;
+    var r = el("div", "skr");
+    var h = el("div", "skh"); h.appendChild(el("span", "", x[2] + " " + x[1])); h.appendChild(el("span", "", v + "/100")); r.appendChild(h);
+    var bar = el("div", "skbar"); bar.setAttribute("role", "meter"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(v)); bar.setAttribute("aria-label", x[1]);
+    var fill = el("i"); fill.style.width = v + "%"; bar.appendChild(fill); r.appendChild(bar);
+    r.appendChild(el("div", "skj", x[3][v < 34 ? 0 : v < 67 ? 1 : 2]));
+    box.appendChild(r);
+  });
+  return box;
+}
+// versione compatta nella scheda del pescatore (Home \u00b7 Partecipanti): tecnica + 4 mini barre
+function skMini(bio) {
+  var sk = (bio && bio.skills) || {}, box = el("div", "skm");
+  var tec = SK_TEC.filter(function (t) { return t[0] === sk.tec; })[0];
+  var vals = SK_LIST.filter(function (x) { return skVal(sk[x[0]]) !== null; });
+  if (!tec && !vals.length) { box.appendChild(el("div", "m", "\ud83d\udccb Scheda tecnica in arrivo: la giuria delibera.")); return box; }
+  if (tec) box.appendChild(el("div", "m", "Tecnica preferita: " + tec[2] + " " + tec[1]));
+  if (vals.length) {
+    var g = el("div", "skg");
+    vals.forEach(function (x) {
+      var v = skVal(sk[x[0]]), c = el("div", "skc2");
+      var h = el("div", "skh"); h.appendChild(el("span", "", x[2] + " " + x[1])); h.appendChild(el("b", "", String(v))); c.appendChild(h);
+      var bar = el("div", "skbar"); bar.setAttribute("role", "meter"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(v)); bar.setAttribute("aria-label", x[1]);
+      var fill = el("i"); fill.style.width = v + "%"; bar.appendChild(fill); c.appendChild(bar);
+      g.appendChild(c);
+    });
+    box.appendChild(g);
+  }
+  return box;
+}
+// editor della scheda (modifica profilo)
+function skEditor(bio) {
+  if (!bio.skills) bio.skills = {};
+  var sk = bio.skills, box = el("div");
+  var l = el("label", "f", "Tecnica preferita"); l.htmlFor = "sktec";
+  var sel = el("select"); sel.id = "sktec";
+  [["", "\u2014 nessuna \u2014", ""]].concat(SK_TEC).forEach(function (t) { var o = el("option", "", (t[2] ? t[2] + " " : "") + t[1]); o.value = t[0]; sel.appendChild(o); });
+  sel.value = sk.tec || "";
+  sel.onchange = function () { if (sel.value) sk.tec = sel.value; else delete sk.tec; savePart(); };
+  box.appendChild(l); box.appendChild(sel);
+  box.appendChild(el("label", "f", "Punteggi della giuria (da 0 a 100)"));
+  SK_LIST.forEach(function (x) {
+    var row = el("div", "ske"), v = skVal(sk[x[0]]);
+    row.appendChild(el("span", "", x[2] + " " + x[1]));
+    var rg = el("input"); rg.type = "range"; rg.min = "0"; rg.max = "100"; rg.step = "1"; rg.value = String(v === null ? 50 : v); rg.id = "sk-" + x[0]; rg.setAttribute("aria-label", x[1]);
+    var out = el("b", "", v === null ? "\u2014" : String(v));
+    var clr = el("button", "link", "Togli"); clr.type = "button"; clr.setAttribute("aria-label", "Togli il punteggio " + x[1]);
+    function show() { var u = skVal(sk[x[0]]); out.textContent = u === null ? "\u2014" : String(u); row.className = "ske" + (u === null ? " unset" : ""); clr.style.visibility = u === null ? "hidden" : "visible"; }
+    rg.oninput = function () { sk[x[0]] = skVal(rg.value); show(); };
+    rg.onchange = function () { sk[x[0]] = skVal(rg.value); show(); savePart(); };
+    clr.onclick = function () { delete sk[x[0]]; rg.value = "50"; show(); savePart(); };
+    row.appendChild(rg); row.appendChild(out); row.appendChild(clr); show();
+    box.appendChild(row);
+  });
+  return box;
+}
+
 function renderProfile(app) {
   var i = parseInt(view.id, 10);
   if (isNaN(i) || i < 0 || i > 5) { go("home"); return; }
@@ -1203,6 +1322,7 @@ function renderProfile(app) {
     var d = el("p", "desc", bio.desc || (isAdmin() ? "Nessuna descrizione ancora. Tocca \u201cModifica profilo\u201d per aggiungerla." : "Nessuna descrizione ancora."));
     if (!bio.desc) d.style.color = "var(--muted)";
     app.appendChild(d);
+    app.appendChild(skCard(bio));                                                    // scheda tecnica completa
     var al = el("label", "f"); al.style.display = "flex"; al.style.alignItems = "center"; al.style.gap = "10px"; al.style.marginTop = "18px";
     var ac = el("input"); ac.type = "checkbox"; ac.checked = isAdminName(state.names[i]); ac.disabled = !isAdmin();
     ac.setAttribute("aria-label", "Amministratore");
@@ -1290,7 +1410,7 @@ function renderProfile(app) {
   var nt = el("p", "note", "Se cambi il nome, i giorni già sorteggiati e le catture già inserite restano con il nome precedente.");
   var ok = el("button", "btn main", "Fatto"); ok.style.marginTop = "20px";
   ok.onclick = function () { profEdit = false; render(); window.scrollTo(0, 0); };
-  [l1, n, nt, l2, f, l3, t, ok].forEach(function (x) { app.appendChild(x); });
+  [l1, n, nt, l2, f, l3, t, skEditor(bio), ok].forEach(function (x) { app.appendChild(x); });
 }
 
 // ---------- SINCRONIZZAZIONE (Google Fogli) ----------
@@ -1325,7 +1445,7 @@ function syncBuild() {
     if (!ev.id) return;
     var er = { id: ev.id, name: ev.name, start: ev.start, end: ev.end, fish: ev.fish || [], players: ev.players || null, soloOrder: ev.soloOrder || null, mode5: ev.mode5 || null };
     if (ev.allWith) er.allWith = true;                 // tutti pescano con tutti
-    if (ev.hours) er.hours = ev.hours;                 // orari di pesca per giorno
+    if (ev.hours && Object.keys(ev.hours).length) er.hours = ev.hours;   // orari di pesca per giorno (un elenco vuoto non si invia)
     if (ev.borghese) er.borghese = true;               // Alessandro Borghese Edition
     if (ev.reveal && Object.keys(ev.reveal).length) er.reveal = ev.reveal;   // giorni svelati a mano
     m["ev:" + ev.id] = JSON.stringify(er);
@@ -2250,7 +2370,7 @@ function notifFlush() {
   var chain = Promise.resolve();
   q.forEach(function (n) {
     chain = chain.then(function () {
-      return photoPost(cfg, { action: "notify", id: n.id, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: "./" })
+      return photoPost(cfg, { action: "notify", id: n.id, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: n.url || "./" })
         .then(function () { lsSet(K_NQ, (lsGet(K_NQ) || []).filter(function (x) { return x.id !== n.id; })); })
         .catch(function () {});                                     // resta in coda e si riprova
     });
@@ -2845,6 +2965,45 @@ function standings(ev) {
   order.forEach(function (r) { r.last = lastPos > 1 && r.pos === lastPos; });
   return { rows: order, days: days, noPair: noPair };
 }
+// ---------- MESSAGGIO DEGLI AMMINISTRATORI ai partecipanti di un evento (notifica push, nessuno storico) ----------
+var MSG_TITLE_MAX = 60, MSG_BODY_MAX = 300;
+function msgBox(ev) {
+  var me = authGet() ? authGet().who : "", dm = el("details", "msgd"); dm.style.marginTop = "0"; dm.style.marginBottom = "18px";
+  dm.appendChild(el("summary", "", "\ud83d\udce3 Messaggio ai partecipanti"));
+  var to = eventPlayers(ev).filter(function (n) { return n !== me; });
+  dm.appendChild(el("p", "note", "Arriva come notifica a " + (to.length ? to.join(", ") : "nessuno") + (to.length ? " (a te no: lo sai gi\u00e0)." : ".") + " Solo chi ha attivato le notifiche lo riceve; nell\u2019app non resta traccia."));
+  var lt = el("label", "f", "Titolo"); lt.htmlFor = "msgt";
+  var ti = el("input"); ti.type = "text"; ti.id = "msgt"; ti.maxLength = MSG_TITLE_MAX; ti.placeholder = "Es. Cambio di programma"; ti.autocomplete = "off";
+  var lb = el("label", "f", "Messaggio"); lb.htmlFor = "msgb";
+  var tb = el("textarea", "bio"); tb.id = "msgb"; tb.maxLength = MSG_BODY_MAX; tb.placeholder = "Es. Domani si parte alle 6:30 dal solito parcheggio. Chi arriva tardi paga la colazione."; tb.style.minHeight = "90px";
+  var cnt = el("div", "note", "0/" + MSG_BODY_MAX); cnt.style.textAlign = "right"; cnt.style.margin = "4px 0 0";
+  tb.oninput = function () { cnt.textContent = tb.value.length + "/" + MSG_BODY_MAX; };
+  var err = el("div", "err"); err.setAttribute("role", "alert");
+  var st = el("p", "note"); st.setAttribute("role", "status");
+  var b = el("button", "btn main", "Invia la notifica"); b.style.marginTop = "10px";
+  b.onclick = function () {
+    err.textContent = ""; st.textContent = "";
+    var t = ti.value.trim(), body = tb.value.trim(), cfg = syncCfg();
+    if (!t) { err.textContent = "Scrivi un titolo."; return; }
+    if (!body) { err.textContent = "Scrivi il messaggio."; return; }
+    if (t.length > MSG_TITLE_MAX || body.length > MSG_BODY_MAX) { err.textContent = "Troppo lungo: titolo al massimo " + MSG_TITLE_MAX + " caratteri, messaggio " + MSG_BODY_MAX + "."; return; }
+    if (!to.length) { err.textContent = "Nell\u2019evento non c\u2019\u00e8 nessun altro partecipante a cui mandarlo."; return; }
+    if (!cfg) { err.textContent = "Per mandare notifiche serve la sincronizzazione attiva (riquadro Sincronizzazione nella Home)."; return; }
+    if (!confirm("Mandare la notifica a " + to.length + (to.length === 1 ? " partecipante?" : " partecipanti?"))) return;
+    var q = lsGet(K_NQ) || [], id = "msg:" + ev.id + ":" + Date.now().toString(36);
+    q.push({ id: id, t: Date.now(), who: me, to: to.slice(), title: t, body: body, url: "./" });
+    lsSet(K_NQ, q);
+    ti.value = ""; tb.value = ""; cnt.textContent = "0/" + MSG_BODY_MAX;
+    st.textContent = "Messaggio in partenza\u2026";
+    notifFlush().then(function () {
+      var still = (lsGet(K_NQ) || []).some(function (n) { return n.id === id; });
+      st.textContent = still ? "Al momento non parte (rete assente o script non raggiungibile): riprovo da solo appena possibile, fino a 12 ore." : "Messaggio inviato.";
+    });
+  };
+  [lt, ti, lb, tb, cnt, b, err, st].forEach(function (x) { dm.appendChild(x); });
+  return dm;
+}
+
 // ---------- WALL OF SHAME: albo d'oro di tutti gli eventi conclusi ----------
 // Per ogni evento finito: 1° = 3 punti, 2° = 2, 3° = 1 (a pari merito nell'evento, stessi punti; chi ha 0 punti non prende nulla).
 // Pari punti nel muro: più vittorie, poi più secondi posti; se è tutto uguale si condivide il posto. Si mostrano i primi tre.
@@ -2956,7 +3115,139 @@ function fishDry(f) { return !!f && !f.special && (f.dry === undefined ? /temol/
 var DEPTH_LBL = { sottoriva: "sottoriva", profondo: "batimetrie importanti" };
 var METHOD_LBL = { mosca: "a mosca", secca: "a secca", retrograda: "retrograda", mangiato: "mangiato", arpionato: "arpionato" };
 function cks(ev, d) { return (ev.cookies && ev.cookies[d]) || []; }
-function cookiePts(c) { return c.kind === "penance" ? (c.done ? 0 : -PEN) : c.points; }
+function cookiePts(c, d) {
+  if (c.kind === "msg") return 0;                                       // biscotto con sola frase (o vuoto)
+  if (c.kind === "penance") {
+    if (!c.auto) return c.done ? 0 : -PEN;                              // penitenza inserita a mano: come prima
+    if (c.st === "done") return 0;                                      // fatta e confermata
+    if (c.st === "refused") return -PEN;                                // rifiutata
+    if (c.st === "accepted") return ckExpired(c) ? -PEN : 0;            // accettata: un'ora di tempo per farla e farla confermare
+    return d && d < today() ? -PEN : 0;                                 // senza risposta: -5 a mezzanotte
+  }
+  return c.points || 0;
+}
+// ---------- BISCOTTI AUTOMATICI: risposta (Accetta / Rifiuta) e conferma ----------
+var CK_HOUR = 3600000;                                                  // tempo per fare la penitenza accettata
+function ckDeadline(c) { return Number(c.stAt) ? Number(c.stAt) + CK_HOUR : 0; }
+function ckExpired(c) { var dl = ckDeadline(c); return !dl || Date.now() > dl; }
+// avviso a pi\u00f9 persone tramite la coda delle notifiche (riparte da sola se manca la rete)
+function ckNotify(id, to, title, body, key) {
+  var me = authGet() ? authGet().who : "";
+  to = to.filter(function (n, i) { return n && n !== me && to.indexOf(n) === i; });
+  if (!to.length || !syncCfg()) return;
+  var q = lsGet(K_NQ) || [];
+  q.push({ id: id, t: Date.now(), who: me, to: to, title: title, body: body, url: "./?ck=" + encodeURIComponent(key) });
+  lsSet(K_NQ, q); notifFlush();
+}
+function ckShort(c) { return String(c.text || "").replace(/[.!?\s]+$/, ""); }
+var CKP = null;                                                         // biscotto da aprire (da notifica): { ck: chiave, a: "accept"|"refuse"|"" }
+function ckFind(key) {
+  var p = String(key || "").split(":"); if (p.length !== 4 || p[0] !== "ck") return null;
+  var ev = events.filter(function (e) { return e.id === p[1]; })[0]; if (!ev) return null;
+  var c = cks(ev, p[2]).filter(function (x) { return x.id === p[3]; })[0];
+  return c ? { ev: ev, d: p[2], c: c } : null;
+}
+function ckConfirmers(c) {
+  var others = (c.members || []).filter(function (n) { return n !== c.who; });
+  if (others.length) return others;
+  var a = (authGet() && authGet().admins) || [];
+  return a.filter(function (n) { return n !== c.who; });
+}
+function ckRespond(ev, d, c, st) {
+  var me = authGet() ? authGet().who : null;
+  if (c.kind !== "penance" || c.st !== "pending" || me !== c.who || d < today()) return false;
+  c.st = st; c.stAt = Date.now(); saveEvents();
+  if (st === "accepted") {                                              // avvisa tutti i partecipanti: da adesso parte l'ora
+    var cf = ckConfirmers(c);
+    ckNotify("ckok:" + c.id, eventPlayers(ev).concat(cf), "\ud83e\udd60 Penitenza accettata!",
+      me + " ha accettato: \u00ab" + ckShort(c) + "\u00bb. Ha un\u2019ora di tempo, da adesso. " + (cf.length ? cf.join(" o ") : "Un amministratore") + ", confermala quando l\u2019ha fatta davvero.",
+      "ck:" + ev.id + ":" + d + ":" + c.id);
+  }
+  return true;
+}
+function ckConfirm(ev, d, c) {
+  var me = authGet() ? authGet().who : null;
+  if (c.kind !== "penance" || c.st !== "accepted" || !me || me === c.who || ckExpired(c)) return false;   // solo entro l'ora
+  if (!isAdmin() && (c.members || []).indexOf(me) < 0) return false;
+  c.st = "done"; c.by = me; saveEvents();                               // stAt resta l'ora dell'accettazione
+  ckNotify("ckdone:" + c.id, eventPlayers(ev).concat([c.who]), "\u2705 Penitenza fatta",
+    c.who + " ha fatto la penitenza \u00ab" + ckShort(c) + "\u00bb, confermata da " + me + ". Nessun punto perso; la dignit\u00e0 \u00e8 un altro discorso.",
+    "ck:" + ev.id + ":" + d + ":" + c.id);
+  return true;
+}
+// aperto da una notifica: porta all'evento e, se \u00e8 stato premuto Accetta/Rifiuta, applica la scelta
+function ckTry() {
+  if (!CKP || !authGet()) return;
+  var f = ckFind(CKP.ck); if (!f) return;                               // non ancora arrivato: si riprova dopo la sincronizzazione
+  var a = CKP.a; CKP = null;
+  if (a === "accept" || a === "refuse") ckRespond(f.ev, f.d, f.c, a === "accept" ? "accepted" : "refused");
+  view = { screen: "event", id: f.ev.id };
+}
+// countdown dell'ora della penitenza: un solo timer per tutte le righe; allo scadere ridisegna (\u22125, niente pi\u00f9 conferma)
+var CKT = { timer: null };
+function ckCdText(e) {
+  var left = Math.max(0, Math.ceil((Number(e.dataset.dl) - Date.now()) / 1000)), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), x = left % 60;
+  e.textContent = "\u23f3 Tempo per farla: " + (h ? h + ":" + pad(m) : m) + ":" + pad(x);
+  return left;
+}
+function ckTickStart() {
+  if (CKT.timer) return;
+  CKT.timer = setInterval(function () {
+    var els = document.querySelectorAll(".ckcd"), expired = false;
+    if (!els.length) { clearInterval(CKT.timer); CKT.timer = null; return; }
+    for (var i = 0; i < els.length; i++) if (ckCdText(els[i]) <= 0) expired = true;
+    if (expired) { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  }, 1000);
+}
+// riga di un biscotto automatico
+function ckAutoRow(ev, d, c, refresh) {
+  var me = authGet() ? authGet().who : null, over = d < today(), cr = el("div", "cr ckr");
+  if (c.kind === "msg") cr.appendChild(el("span", "", "\ud83e\udd60 " + (c.text || "Biscotto vuoto: oggi il destino tace.")));
+  else if (c.kind === "points") {
+    var oth = (c.members || []).filter(function (n) { return n !== c.who; });
+    cr.appendChild(el("span", "", "\ud83e\udd60 " + (c.points >= 0 ? "Bonus " : "Malus ") + sgn(c.points) + (c.scope === "pair" && oth.length ? " (con " + oth.join(" e ") + ")" : "") + " \u00b7 " + c.text));
+  } else {
+    var w = el("div"); w.style.flex = "1"; w.style.minWidth = "0";
+    w.appendChild(el("div", "", "\ud83e\udd60 Penitenza: " + c.text));
+    var stx = "", row = el("div", "ckb");
+    if (c.st === "done") stx = "\u2705 Fatta! Confermata da " + (c.by || "?") + ".";
+    else if (c.st === "refused") stx = "Rifiutata: \u2212" + PEN + " punti. Il coraggio sar\u00e0 per domani.";
+    else if (c.st === "accepted" && ckExpired(c)) stx = "\u231b Tempo scaduto senza conferma: \u2212" + PEN + " punti.";
+    else if (over) stx = "Nessuna risposta: \u2212" + PEN + " punti.";
+    else if (c.st === "pending") {
+      if (me === c.who) {
+        var ba = el("button", "btn small", "Accetta"), br = el("button", "btn small", "Rifiuta"); ba.type = "button"; br.type = "button";
+        ba.onclick = function () { if (ckRespond(ev, d, c, "accepted")) refresh(); };
+        br.onclick = function () { if (confirm("Rifiutare la penitenza? Costa " + PEN + " punti.") && ckRespond(ev, d, c, "refused")) refresh(); };
+        row.appendChild(ba); row.appendChild(br);
+        stx = "Se rifiuti, o se nessuno conferma entro mezzanotte: \u2212" + PEN + ".";
+      } else stx = "In attesa della risposta di " + c.who + ".";
+    } else if (c.st === "accepted") {
+      var cf = ckConfirmers(c);
+      if (me !== c.who && (isAdmin() || (c.members || []).indexOf(me) >= 0)) {
+        var bc = el("button", "btn small", "\u2705 Confermo: l\u2019ha fatta"); bc.type = "button";
+        bc.onclick = function () { if (ckConfirm(ev, d, c)) refresh(); };
+        row.appendChild(bc);
+        stx = c.who + " dice di averla fatta. Tu c\u2019eri?";
+      } else stx = "Accettata: ora serve la conferma di " + (cf.length ? cf.join(" o ") : "un amministratore") + ".";
+      var cd = el("div", "cdown ckcd"); cd.setAttribute("role", "timer"); cd.dataset.dl = String(ckDeadline(c));
+      ckCdText(cd); w.appendChild(cd); ckTickStart();
+    }
+    w.appendChild(el("div", "note", stx));
+    if (row.childNodes.length) w.appendChild(row);
+    cr.appendChild(w);
+  }
+  if (isAdmin()) {                                                      // i biscotti automatici li toglie solo un amministratore
+    var x = el("button", "x2", "\u2715"); x.type = "button"; x.setAttribute("aria-label", "Rimuovi biscotto");
+    x.onclick = function () {
+      if (!confirm("Rimuovere questo biscotto della fortuna?")) return;
+      ev.cookies[d] = ev.cookies[d].filter(function (z) { return z !== c; });
+      saveEvents(); refresh();
+    };
+    cr.appendChild(x);
+  }
+  return cr;
+}
 function samePair(c, grp) {
   var m = c.members;
   return !!m && m.length === grp.length && grp.every(function (x) { return m.indexOf(x) >= 0; });
@@ -2964,12 +3255,12 @@ function samePair(c, grp) {
 function personPts(ev, d, name, t) {
   var tt = 0, ok = function (c) { return t === undefined || (c.t || 0) === t; };
   ((ev.catches && ev.catches[d]) || []).forEach(function (c) { if (c.who === name && ok(c)) tt += c.points; });
-  cks(ev, d).forEach(function (c) { if (c.scope === "single" && c.who === name && ok(c)) tt += cookiePts(c); });
+  cks(ev, d).forEach(function (c) { if (c.scope === "single" && c.who === name && ok(c)) tt += cookiePts(c, d); });
   return r2(tt);
 }
 function pairBonusPts(ev, d, grp, t) {
   var tt = 0;
-  cks(ev, d).forEach(function (c) { if (c.scope === "pair" && samePair(c, grp) && (t === undefined || (c.t || 0) === t)) tt += cookiePts(c); });
+  cks(ev, d).forEach(function (c) { if (c.scope === "pair" && samePair(c, grp) && (t === undefined || (c.t || 0) === t)) tt += cookiePts(c, d); });
   return r2(tt);
 }
 // totale del gruppo (coppia o singolo) in un turno; per chi è da solo coincide con i suoi punti
@@ -3025,6 +3316,7 @@ function dayPairs(ev, d, pairs) {
     saveEvents(); refresh();
   }
   function cookieRow(c, scopeLbl, canEdit) {
+    if (c.auto) return ckAutoRow(ev, d, c, refresh);                    // biscotto arrivato da solo (notifica)
     var cr = el("div", "cr");
     if (c.kind === "penance") {
       cr.appendChild(el("span", "", "\ud83e\udd60 Penitenza: " + c.text));
@@ -3100,7 +3392,7 @@ function dayPairs(ev, d, pairs) {
         if (canEdit) { cr.appendChild(cam); cr.appendChild(lib); cr.appendChild(x); }
         fr.appendChild(cr);
       });
-      cks(ev, d).forEach(function (c) { if (c.scope === "single" && c.who === name && (c.t || 0) === cur) fr.appendChild(cookieRow(c, "", canEdit)); });
+      cks(ev, d).forEach(function (c) { if (c.scope === "single" && c.who === name && ((c.t || 0) === cur || (c.auto && c.kind === "penance"))) fr.appendChild(cookieRow(c, "", canEdit)); });
 
       var panel = el("div", "panel"); panel.hidden = true;
       var mode = "";
@@ -3241,7 +3533,7 @@ function dayPairs(ev, d, pairs) {
       add.onclick = function () { toggle("fish", stepFish); };
       var ck = el("button", "btn small", "\ud83e\udd60 Biscotto"); ck.type = "button";
       ck.onclick = function () { toggle("cookie", stepCookie); };
-      bar.appendChild(add); bar.appendChild(ck);
+      bar.appendChild(add); if (isAdmin()) bar.appendChild(ck);       // i biscotti arrivano da soli: a mano solo gli amministratori
       if (canEdit) { fr.appendChild(bar); fr.appendChild(panel); }
       pb.appendChild(fr);
     });
@@ -3381,6 +3673,17 @@ fixFishFlags();
 fixFishTiers();
 inviteApply();
 scriptDefault();
+try {                                                                   // biscotto aperto da una notifica
+  var ckq = new URLSearchParams(location.search);
+  if (ckq.get("ck")) {
+    CKP = { ck: ckq.get("ck"), a: ckq.get("a") || "" };
+    ckq.delete("ck"); ckq.delete("a");
+    history.replaceState(null, "", location.pathname + (ckq.toString() ? "?" + ckq.toString() : "") + location.hash);
+  }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "ck" && e.data.ck) { CKP = { ck: e.data.ck, a: e.data.a || "" }; render(); }
+  });
+} catch (e) {}
 try { RK.snap = rankSnapshot(); } catch (e) {}
 startSync();
 setTimeout(pushRefresh, 3000);
