@@ -86,6 +86,9 @@ textarea.bio{font-family:inherit;font-size:1rem;min-height:120px;background:var(
 .rules li{margin-top:4px}
 .rules h3{margin:14px 0 4px;font-size:1rem}
 .ckr{align-items:flex-start}
+.duel{position:relative;margin-top:12px;padding:10px 34px 10px 12px;border:1px solid var(--accent);border-radius:12px;background:var(--card)}
+.duel .wt{font-weight:700;margin-bottom:4px}
+.duel .x2{position:absolute;top:6px;right:6px}
 .skc{margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
 .skc h3{margin:0 0 10px;font-size:1.05rem}
 .skt{font-weight:700;margin-bottom:10px}
@@ -906,6 +909,7 @@ function renderEvent(app) {
       if (!plan.daily && d === today() && ev.days[d]) c.appendChild(awCountdown(ev, d, segs));
     }
     if (ev.borghese && d <= today() && ev.days[d]) c.appendChild(walkBox(ev, d));   // Alessandro Borghese Edition
+    duelsOf(ev, d).forEach(function (du) { c.appendChild(duelCard(ev, d, du)); });   // Guadino di sfida
     var has = ev.days[d];
     if (has) c.appendChild(dayPairs(ev, d, has));
     var b = el("button", "btn small", has ? "Rigenera" : "Genera coppie"); b.style.marginTop = "10px";
@@ -1460,6 +1464,7 @@ function syncBuild() {
     Object.keys(ev.catches || {}).forEach(function (d) { (ev.catches[d] || []).forEach(function (c) { if (c.id) m["catch:" + ev.id + ":" + d + ":" + c.id] = JSON.stringify(c); }); });
     Object.keys(ev.cookies || {}).forEach(function (d) { (ev.cookies[d] || []).forEach(function (c) { if (c.id) m["ck:" + ev.id + ":" + d + ":" + c.id] = JSON.stringify(c); }); });
     Object.keys(ev.steps || {}).forEach(function (d) { Object.keys(ev.steps[d] || {}).forEach(function (n) { m["step:" + ev.id + ":" + d + ":" + n] = JSON.stringify({ n: ev.steps[d][n] }); }); });
+    Object.keys(ev.duels || {}).forEach(function (d) { (ev.duels[d] || []).forEach(function (du) { if (du.id) m["duel:" + ev.id + ":" + d + ":" + du.id] = JSON.stringify(du); }); });
   });
   return m;
 }
@@ -1531,6 +1536,13 @@ function syncPut(r) {
     }
     return;
   }
+  if (t === "duel") {                                  // Guadino di sfida: duel:evento:giorno:id
+    if (!ev2.duels) ev2.duels = {};
+    var dl = (ev2.duels[d] || []).filter(function (z) { return z.id !== p[3]; });
+    if (!r.d) dl.push(v);
+    ev2.duels[d] = dl;
+    return;
+  }
   if (t === "step") {                                  // passi della Borghese Edition: step:evento:giorno:nome
     if (!ev2.steps) ev2.steps = {};
     var sd = ev2.steps[d] || (ev2.steps[d] = {}), nm = p.slice(3).join(":");
@@ -1546,7 +1558,7 @@ function syncPut(r) {
 }
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
-  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8 };
+  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9 };
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
     return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
@@ -1610,7 +1622,7 @@ function syncNow() {
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
   function pending() {
-    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8 };
+    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9 };
     Object.keys(meta.recs).forEach(function (k) {
       var r = meta.recs[k];
       if (!r.sent) out.push(r.d ? { k: k, u: r.u, d: 1 } : { k: k, u: r.u, d: 0, v: cur[k] });
@@ -2961,6 +2973,17 @@ function standings(ev) {
       });
     });
     if (ev.borghese) eventPlayers(ev).forEach(function (n) { var w = walkPts(ev, d, n); if (w) { var r = row(n); r.walk = r2(r.walk + w); } });   // solo individuale
+    duelsOf(ev, d).forEach(function (du) {                             // Guadino di sfida: i punti del perdente passano al vincitore
+      var res = duelResult(ev, du); if (!res || !res.over || !res.T) return;
+      var rw = row(res.w), rl = row(res.l);
+      rw.single = r2(rw.single + res.T); rl.single = r2(rl.single - res.T);
+      rw.duel = r2((rw.duel || 0) + res.T); rl.duel = r2((rl.duel || 0) - res.T);
+      if (noPair) return;
+      var gw = res.w === du.a ? du.ga : du.gb, gl = res.w === du.a ? du.gb : du.ga;
+      var fw = teamFactor(ev, d, gw || [res.w], du.t), fl = teamFactor(ev, d, gl || [res.l], du.t);
+      (gw || [res.w]).forEach(function (n) { var r = row(n); r.pair = r2(r.pair + res.T * fw); });
+      (gl || [res.l]).forEach(function (n) { var r = row(n); r.pair = r2(r.pair - res.T * fl); });
+    });
   });
   order.forEach(function (r) { r.total = r2(r.single + r.pair + r.walk); });
   order.sort(function (a, b) { return b.total - a.total || b.single - a.single || a.name.localeCompare(b.name, "it"); });
@@ -2972,6 +2995,86 @@ function standings(ev) {
   order.forEach(function (r) { r.last = lastPos > 1 && r.pos === lastPos; });
   return { rows: order, days: days, noPair: noPair };
 }
+// ---------- GUADINO DI SFIDA: duello di 30 minuti tra due avversari ----------
+// Ognuno pu\u00f2 lanciarlo una volta per evento. Vince chi fa pi\u00f9 punti con i pesci registrati nei 30 minuti (a pari punti
+// lo sfidato); alla fine i punti del perdente in quei minuti passano al vincitore, nel singolo e nella squadra.
+// ev.duels[giorno] = [{ id, a: sfidante, b: sfidato, start, t: turno, ga, gb: squadre all'inizio }]
+var DUEL_MIN = 30, DUEL_MS = DUEL_MIN * 60000, DUEL_WARN_MIN = 5;
+function duelsOf(ev, d) { return (ev.duels && ev.duels[d]) || []; }
+function duelAll(ev) { var out = []; Object.keys(ev.duels || {}).forEach(function (d) { duelsOf(ev, d).forEach(function (du) { out.push(du); }); }); return out; }
+function duelEnd(du) { return Number(du.start) + DUEL_MS; }
+function duelUsed(ev, me) { return duelAll(ev).some(function (du) { return du.a === me; }); }
+function duelBusy(ev, who) { var now = Date.now(); return duelAll(ev).some(function (du) { return (du.a === who || du.b === who) && now < duelEnd(du); }); }
+function duelOpponents(ev, d, cur, me) {
+  var mine = ((turnsOf(ev, d)[cur] || []).filter(function (g) { return g.indexOf(me) >= 0; })[0]) || [me];
+  return eventPlayers(ev).filter(function (n) { return mine.indexOf(n) < 0 && !duelBusy(ev, n); });
+}
+function duelPts(ev, du, who) {                                       // punti dei pesci registrati nei 30 minuti (anche se si passa la mezzanotte)
+  var a = Number(du.start), z = duelEnd(du), tt = 0;
+  Object.keys(ev.catches || {}).forEach(function (d) { (ev.catches[d] || []).forEach(function (c) { if (c.who === who && Number(c.at) >= a && Number(c.at) <= z) tt += c.points; }); });
+  return r2(tt);
+}
+function duelResult(ev, du) {
+  if (!du || !du.a || !du.b || !Number(du.start)) return null;
+  var pa = duelPts(ev, du, du.a), pb = duelPts(ev, du, du.b), w = pa > pb ? du.a : du.b, l = w === du.a ? du.b : du.a;   // a pari punti vince lo sfidato
+  return { pa: pa, pb: pb, w: w, l: l, T: w === du.a ? pb : pa, over: Date.now() >= duelEnd(du) };
+}
+function duelStart(ev, d, cur, me, b) {
+  if (!me || me === b || duelUsed(ev, me) || duelBusy(ev, me) || duelBusy(ev, b) || d !== today()) return false;
+  if (duelOpponents(ev, d, cur, me).indexOf(b) < 0) return false;
+  var groups = turnsOf(ev, d)[cur] || [], gOf = function (n) { return (groups.filter(function (g) { return g.indexOf(n) >= 0; })[0] || [n]).slice(); };
+  var du = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), a: me, b: b, start: Date.now(), t: cur, ga: gOf(me), gb: gOf(b) };
+  if (!ev.duels) ev.duels = {};
+  (ev.duels[d] = ev.duels[d] || []).push(du);
+  saveEvents();
+  if (syncCfg()) {                                                    // avviso a tutti i partecipanti
+    var to = eventPlayers(ev).filter(function (n) { return n !== me; }), q = lsGet(K_NQ) || [];
+    q.push({ id: "duel:" + du.id, t: Date.now(), who: me, to: to, title: "\u2694\ufe0f Guadino di sfida!",
+      body: me + " ha sfidato " + b + ": " + DUEL_MIN + " minuti di duello. Chi fa pi\u00f9 punti si prende i pesci dell\u2019altro; a pari punti vince " + b + ".", url: "./" });
+    lsSet(K_NQ, q); notifFlush();
+  }
+  return true;
+}
+var DUT = { timer: null };
+function duelCdText(e) {
+  var left = Math.max(0, Math.ceil((Number(e.dataset.end) - Date.now()) / 1000));
+  e.textContent = "\u23f3 " + Math.floor(left / 60) + ":" + pad(left % 60);
+  return left;
+}
+function duelTickStart() {
+  if (DUT.timer) return;
+  DUT.timer = setInterval(function () {
+    var els = document.querySelectorAll(".ducd"), done = false;
+    if (!els.length) { clearInterval(DUT.timer); DUT.timer = null; return; }
+    for (var i = 0; i < els.length; i++) if (duelCdText(els[i]) <= 0) done = true;
+    if (done) { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  }, 1000);
+}
+function duelCard(ev, d, du) {
+  var res = duelResult(ev, du), box = el("div", "duel");
+  if (!res) return box;
+  box.appendChild(el("div", "wt", "\u2694\ufe0f Guadino di sfida: " + du.a + " sfida " + du.b));
+  if (!res.over) {
+    var row = el("div", "skh"); row.appendChild(el("span", "", du.a + " " + nf(res.pa) + " \u2013 " + nf(res.pb) + " " + du.b));
+    var cd = el("b", "ducd"); cd.dataset.end = String(duelEnd(du)); cd.setAttribute("role", "timer"); duelCdText(cd); row.appendChild(cd);
+    box.appendChild(row); duelTickStart();
+    box.appendChild(el("p", "note", "Duello in corso: contano i pesci registrati entro la fine del tempo. A pari punti vince " + du.b + "."));
+  } else {
+    var tie = res.pa === res.pb;
+    box.appendChild(el("div", "", "Vince " + res.w + ", " + nf(Math.max(res.pa, res.pb)) + " a " + nf(Math.min(res.pa, res.pb)) + (tie ? " (a pari punti vince lo sfidato)" : "") + "."));
+    box.appendChild(el("p", "note", res.T ? "Passano " + nf(res.T) + " punti da " + res.l + " a " + res.w + ", anche nel punteggio di squadra." : res.l + " non aveva punti da cedere: il duello vale solo per l\u2019onore."));
+  }
+  if (isAdmin()) {
+    var x = el("button", "x2", "\u2715"); x.type = "button"; x.setAttribute("aria-label", "Annulla il duello");
+    x.onclick = function () {
+      if (!confirm("Annullare questo duello? I punti tornano come se non ci fosse mai stato.")) return;
+      ev.duels[d] = duelsOf(ev, d).filter(function (z) { return z !== du; }); saveEvents(); var y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    box.appendChild(x);
+  }
+  return box;
+}
+
 // ---------- MESSAGGIO DEGLI AMMINISTRATORI ai partecipanti di un evento (notifica push, nessuno storico) ----------
 var MSG_TITLE_MAX = 60, MSG_BODY_MAX = 300;
 function msgBox(ev) {
@@ -3011,7 +3114,7 @@ function msgBox(ev) {
   return dm;
 }
 
-var APP_VERSION = "3.12.2";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.13.3";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -3066,6 +3169,13 @@ function rulesData() {
       "Ora scaduta senza conferma: \u2212" + PEN + " e tutti lo sanno. Penitenza mai accettata n\u00e9 rifiutata: \u2212" + PEN + " a mezzanotte.",
       "Nessuno pu\u00f2 confermarsi la penitenza da solo. I biscotti a mano li aggiungono solo gli amministratori."
     ]],
+    ["\u2694\ufe0f Guadino di sfida", [
+      "Nel proprio riquadro, nel giorno dell\u2019evento, c\u2019\u00e8 il pulsante \u201cGuadino di sfida\u201d: si sceglie un avversario (non il proprio compagno di squadra) e parte un duello di " + DUEL_MIN + " minuti.",
+      "Durante il duello i pesci valgono come sempre, nel singolo e nella squadra. Alla fine vince chi ha fatto pi\u00f9 punti con i pesci registrati in quei minuti; a pari punti (anche 0 a 0) vince lo sfidato.",
+      "Chi perde cede al vincitore i punti fatti nel duello: li perde lui (e la sua squadra) e li prende il vincitore (e la sua squadra).",
+      "Ognuno pu\u00f2 usare il Guadino una sola volta per evento, e si pu\u00f2 essere in un solo duello alla volta. Notifiche: all\u2019inizio a tutti, " + DUEL_WARN_MIN + " minuti prima della fine ai due duellanti, e il risultato a tutti.",
+      "Conta l\u2019ora in cui il pesce viene registrato nell\u2019app: chi lo segna dopo la fine del duello, lo segna fuori dal duello. L\u2019ora di una cattura non si pu\u00f2 cambiare dopo, e le catture registrate senza rete tengono la loro ora."
+    ]],
     ["\ud83d\udc63 Alessandro Borghese Edition", [
       "Casella dell\u2019evento. Ogni giorno ognuno inserisce i passi fatti (letti sul telefono, da Salute o Google Fit).",
       "Il risultato resta segreto finch\u00e9 li hanno inseriti tutti, oppure fino alle " + WALK_HOUR + ":00, oppure finch\u00e9 un amministratore non preme \u201cSvela ora\u201d. Poi si vede in classifica.",
@@ -3082,14 +3192,15 @@ function rulesData() {
       "I voti li d\u00e0 la giuria, cio\u00e8 gli amministratori. Non contano in classifica: contano per l\u2019onore."
     ]],
     ["\ud83d\udd14 Notifiche", [
-      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso. Sorpassi in classifica: a chi \u00e8 stato superato.",
+      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso. Sorpassi in classifica: a chi \u00e8 stato superato. Duelli del Guadino di sfida: inizio, ultimi minuti e risultato.",
       "Cambio coppie (\u201cTutti con tutti\u201d), vigilia dell\u2019evento alle 20:00, biscotti della fortuna e avvisi delle penitenze: le manda lo script, anche con l\u2019app chiusa.",
       "Messaggi scritti a mano: gli amministratori possono mandarli ai partecipanti di un evento.",
       "Le notifiche arrivano solo sui telefoni in cui sono state attivate (riquadro Notifiche nella Home)."
     ]],
     ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
       "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare.",
-      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, i consigli."
+      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, i consigli.",
+      "Gli amministratori possono anche annullare un duello."
     ]]
   ];
 }
@@ -3180,7 +3291,7 @@ function renderRank(app) {
     var rn = el("div", "rname", medal(r) + r.name);
     if (r.last) rn.appendChild(el("span", "wob", " \ud83d\udca9"));
     tx.appendChild(rn);
-    tx.appendChild(el("div", "rsub", "Singolo " + nf(r.single) + (st.noPair ? "" : " \u00b7 Squadra " + nf(r.pair)) + (r.walk ? " \u00b7 \ud83d\udc63 Passi " + nf(r.walk) : "") + " \u00b7 " + r.n + (r.n === 1 ? " cattura" : " catture")));
+    tx.appendChild(el("div", "rsub", "Singolo " + nf(r.single) + (st.noPair ? "" : " \u00b7 Squadra " + nf(r.pair)) + (r.walk ? " \u00b7 \ud83d\udc63 Passi " + nf(r.walk) : "") + (r.duel ? " \u00b7 \u2694\ufe0f Duelli " + sgn(r.duel) : "") + " \u00b7 " + r.n + (r.n === 1 ? " cattura" : " catture")));
     c.appendChild(tx);
     var tot = el("div", "rtot", nf(r.total)); tot.appendChild(el("small", "", " pt"));
     c.appendChild(tot);
@@ -3518,7 +3629,7 @@ function dayPairs(ev, d, pairs) {
       }
       function commit(f, i, method, pts, depth, ph) {
         if (!ev.catches) ev.catches = {};
-        var rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), who: name, fishId: f.id, fish: f.name, size: tierLabel(f, i), method: method, points: pts, t: cur };
+        var rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), who: name, fishId: f.id, fish: f.name, size: tierLabel(f, i), method: method, points: pts, t: cur, at: Date.now() };   // at: ora della cattura (Guadino di sfida)
         if (depth) rec.depth = depth;
         if (ph) rec.photo = { th: ph.th, id: "" };
         (ev.catches[d] = ev.catches[d] || []).push(rec);
@@ -3639,6 +3750,28 @@ function dayPairs(ev, d, pairs) {
       var ck = el("button", "btn small", "\ud83e\udd60 Biscotto"); ck.type = "button";
       ck.onclick = function () { toggle("cookie", stepCookie); };
       bar.appendChild(add); if (isAdmin()) bar.appendChild(ck);       // i biscotti arrivano da soli: a mano solo gli amministratori
+      var meNow = authGet() ? authGet().who : null;
+      if (name === meNow && d === today()) {                          // Guadino di sfida: solo nel proprio riquadro, una volta per evento
+        if (duelUsed(ev, meNow)) fr.appendChild(el("div", "note", "\u2694\ufe0f Guadino di sfida gi\u00e0 usato in questo evento. Il prossimo duello, al prossimo evento."));
+        else if (!duelBusy(ev, meNow)) {
+          var gd = el("button", "btn small", "\u2694\ufe0f Guadino di sfida"); gd.type = "button";
+          gd.onclick = function () { toggle("duel", function () {
+            panel.innerHTML = "";
+            var opp = duelOpponents(ev, d, cur, meNow);
+            panel.appendChild(el("div", "note", "Chi sfidi? Per " + DUEL_MIN + " minuti si fa a chi pesca meglio: chi fa pi\u00f9 punti si prende i punti dell\u2019altro (anche per la coppia). A pari punti vince lo sfidato. Si usa una volta sola per evento."));
+            if (!opp.length) panel.appendChild(el("div", "note", "Adesso non c\u2019\u00e8 nessun avversario libero: sono tutti in coppia con te o gi\u00e0 in duello."));
+            opp.forEach(function (o) {
+              var ob = el("button", "opt", o); ob.type = "button";
+              ob.onclick = function () {
+                if (!confirm("Sfidare " + o + " a duello per " + DUEL_MIN + " minuti? Il Guadino di sfida si usa una volta sola per evento.")) return;
+                if (duelStart(ev, d, cur, meNow, o)) refresh();
+              };
+              panel.appendChild(ob);
+            });
+          }); };
+          bar.appendChild(gd);
+        }
+      }
       if (canEdit) { fr.appendChild(bar); fr.appendChild(panel); }
       pb.appendChild(fr);
     });
