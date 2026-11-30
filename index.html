@@ -80,6 +80,11 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;font-family:ui
 textarea.bio{font-family:inherit;font-size:1rem;min-height:120px;background:var(--card)}
 .skm{margin-top:4px}
 .ckb{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.rules details{margin-top:10px}
+.rules p,.rules li{line-height:1.5}
+.rules ul{margin:6px 0 0;padding-left:20px}
+.rules li{margin-top:4px}
+.rules h3{margin:14px 0 4px;font-size:1rem}
 .ckr{align-items:flex-start}
 .skc{margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
 .skc h3{margin:0 0 10px;font-size:1.05rem}
@@ -579,8 +584,9 @@ function render() {
   else if (view.screen === "rank") renderRank(app);
   else if (view.screen === "profile") renderProfile(app);
   else if (view.screen === "event") renderEvent(app);
+  else if (view.screen === "rules") renderRules(app);
   else renderHome(app);
-  app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v 3.11.1"));
+  app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v " + APP_VERSION));
 }
 function pairsBlock(pairs) {
   var box = el("div", "pairs");
@@ -628,6 +634,7 @@ function renderHome(app) {
   });
   app.appendChild(fold("eventi", sec));
   app.appendChild(fold("shame", shameBox()));                                      // Wall of shame
+  app.appendChild(fold("regole", rulesBox()));                                     // regolamento
 
   // pesci
   var fs = el("div", "sec");
@@ -3002,6 +3009,104 @@ function msgBox(ev) {
   };
   [lt, ti, lb, tb, cnt, b, err, st].forEach(function (x) { dm.appendChild(x); });
   return dm;
+}
+
+var APP_VERSION = "3.12.2";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+// ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
+// REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
+// I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
+function rulesBox() {
+  var sec = el("div", "sec");
+  sec.appendChild(el("h2", "", "\ud83d\udcdc Regolamento"));
+  sec.appendChild(el("p", "note", "Come si gioca, come si fanno i punti e tutte le specialit\u00e0 della casa. Da leggere prima di contestare la classifica."));
+  var b = el("button", "btn main", "Leggi il regolamento"); b.onclick = function () { go("rules"); };
+  sec.appendChild(b);
+  return sec;
+}
+function rulesData() {
+  var n = function (x) { return nf(x); };
+  var spec = SPECIAL_FISH.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); });
+  return [
+    ["\ud83d\udcd6 L\u2019evento in breve", [
+      "Un evento ha un nome, un giorno o pi\u00f9 giorni, i partecipanti (da 2 a 6) e, se si vuole, i pesci pescabili.",
+      "Gli eventi, i pesci e le coppie li gestiscono gli amministratori; le catture ognuno le registra per s\u00e9 e per il proprio gruppo.",
+      "Ogni giorno un amministratore preme \u201cGenera coppie\u201d: l\u2019app sorteggia le squadre evitando di ripetere gli abbinamenti gi\u00e0 usciti, finch\u00e9 non sono finiti tutti.",
+      "Gli ami sono sempre senza ardiglione, e la classifica si guarda solo dopo il secondo caff\u00e8."
+    ]],
+    ["\ud83d\udc65 Modalit\u00e0 di gioco", [
+      "2 o 3 pescatori: ognuno pesca da solo. Niente coppie, conta solo il punteggio singolo.",
+      "4 o 6 pescatori: si pesca in coppia.",
+      "5 pescatori, \u201c2 contro 2 contro 1\u201d: due coppie e uno da solo, a rotazione, cos\u00ec tocca a tutti. Se l\u2019evento dura meno di 5 giorni, un amministratore pu\u00f2 cambiare le coppie durante la giornata con \u201cCambia coppie\u201d.",
+      "5 pescatori, \u201c3 contro 2\u201d: un trio e una coppia. In 5 turni ognuno sta 2 volte in coppia e 3 volte in trio. Nel punteggio di squadra i pesci valgono \u00d71,5 per la coppia e \u00d71 per il trio (la coppia \u00e8 in inferiorit\u00e0 numerica, ci vuole un premio).",
+      "\u201cTutti pescano con tutti\u201d (casella dell\u2019evento, da 4 a 6 pescatori): le ore di pesca si dividono in turni uguali (3 turni con 4 pescatori, 5 con 5 o 6), cos\u00ec alla fine ognuno ha pescato con tutti. Un turno pu\u00f2 continuare il giorno dopo. Quando \u00e8 ora, un amministratore preme \u201cCambia coppie\u201d: nella giornata di oggi c\u2019\u00e8 il countdown, e lo script avvisa tutti con una notifica. Se i giorni bastano, resta un turno al giorno.",
+      "Orario di pesca: negli eventi di un giorno si indica \u201cdalle\u2026 alle\u2026\u201d; serve ai biscotti della fortuna (e con \u201cTutti con tutti\u201d si usano i suoi orari)."
+    ]],
+    ["\ud83d\udc1f Punti delle catture", [
+      "Ogni pesce ha le sue taglie: pi\u00f9 \u00e8 grosso, pi\u00f9 punti vale. I punti di ogni taglia si vedono nella scheda del pesce, nella Home.",
+      "A mosca: i punti della taglia, pieni.",
+      "Pesca retrograda: \u2212" + n(PENM) + " punti rispetto alla mosca.",
+      "A secca: +" + n(BONUS_SECCA) + " punti rispetto alla mosca, solo per i pesci con la casella \u201ca secca\u201d (i temoli, per cominciare). Chi va a secca ha pi\u00f9 stile e pi\u00f9 punti.",
+      "Pesci speciali (" + spec.join(", ") + "): si pesano in kg, e conta come sono stati presi. \u201cMangiato\u201d: ha abboccato, cio\u00e8 ha preso l\u2019esca in bocca \u2192 punti pieni. \u201cArpionato\u201d: \u00e8 rimasto agganciato fuori dalla bocca (sul corpo, su una pinna\u2026) \u2192 \u2212" + n(PENM) + ".",
+      "Il punteggio si fissa al momento della cattura: se poi si cambiano le taglie, le catture gi\u00e0 registrate non cambiano."
+    ]],
+    ["\ud83c\udfc6 Classifica dell\u2019evento", [
+      "Totale = punti singoli + punti della squadra (+ i passi della Borghese Edition, se c\u2019\u00e8).",
+      "Punti singoli: le tue catture e i tuoi bonus/malus.",
+      "Punti della squadra: tutto quello che fa la tua coppia (o il tuo trio), compresi i tuoi punti e i bonus/malus di coppia. Si pesca insieme, si vince insieme, si piange insieme.",
+      "Chi pesca da solo ha come squadra s\u00e9 stesso: il suo punteggio di squadra coincide con i suoi punti.",
+      "Con 2 o 3 partecipanti c\u2019\u00e8 solo il punteggio singolo.",
+      "Si sommano tutti i giorni dell\u2019evento fino a oggi compreso. A pari totale passa avanti chi ha pi\u00f9 punti singoli; se \u00e8 tutto uguale, si condivide il posto.",
+      "Medaglie per i primi tre; per l\u2019ultimo c\u2019\u00e8 un simbolo che non descriveremo qui per rispetto."
+    ]],
+    ["\ud83e\udd60 Biscotti della fortuna", [
+      "Ogni giorno di evento, con le coppie sorteggiate, ognuno riceve un biscotto come notifica (\u201cBiscotto della fortuna\u201d) a un orario a caso dentro l\u2019orario di pesca (se non c\u2019\u00e8, tra le 8 e le 20), mai insieme agli altri.",
+      "Ce ne sono 1500, tutti diversi: frasi da ridere (nessun punto), bonus e malus singoli o di coppia (da 0,5 a 5 punti, valgono subito), penitenze e un biscotto vuoto (il destino, a volte, tace).",
+      "Penitenza: si risponde con \u201cAccetta\u201d o \u201cRifiuta\u201d (sulla notifica con Android, nell\u2019app con iPhone). Rifiutata: \u2212" + PEN + " subito.",
+      "Accettata: tutti vengono avvisati e parte un\u2019ora di tempo (" + Math.round(CK_HOUR / 60000) + " minuti). Il compagno di squadra (o un amministratore, se pesca da solo) conferma con \u201cConfermo: l\u2019ha fatta\u201d: 0 punti. A 10 minuti dalla fine arriva un avviso.",
+      "Ora scaduta senza conferma: \u2212" + PEN + " e tutti lo sanno. Penitenza mai accettata n\u00e9 rifiutata: \u2212" + PEN + " a mezzanotte.",
+      "Nessuno pu\u00f2 confermarsi la penitenza da solo. I biscotti a mano li aggiungono solo gli amministratori."
+    ]],
+    ["\ud83d\udc63 Alessandro Borghese Edition", [
+      "Casella dell\u2019evento. Ogni giorno ognuno inserisce i passi fatti (letti sul telefono, da Salute o Google Fit).",
+      "Il risultato resta segreto finch\u00e9 li hanno inseriti tutti, oppure fino alle " + WALK_HOUR + ":00, oppure finch\u00e9 un amministratore non preme \u201cSvela ora\u201d. Poi si vede in classifica.",
+      "Chi ha camminato di pi\u00f9 prende " + WALK_PTS[0] + " punti, il secondo " + WALK_PTS[1] + ", il terzo " + WALK_PTS[2] + ". A pari passi, stessi punti. Contano solo nella classifica individuale.",
+      "Il voto dei passi pu\u00f2 confermare o ribaltare la classifica: il resto lo decide il fegato."
+    ]],
+    ["\ud83d\udca9 Wall of shame", [
+      "L\u2019albo d\u2019oro di tutti i tempi, nella Home. Contano solo gli eventi conclusi.",
+      "Per ogni evento: vincitore " + SHAME_PTS[0] + " punti, secondo " + SHAME_PTS[1] + ", terzo " + SHAME_PTS[2] + " (chi ha 0 punti non prende nulla).",
+      "A pari punti sta davanti chi ha vinto pi\u00f9 eventi, poi chi ha pi\u00f9 secondi posti. Sul muro ci sono solo i primi tre: gli altri sono non pervenuti."
+    ]],
+    ["\ud83d\udccb Scheda tecnica", [
+      "Ogni pescatore ha la sua scheda: tecnica preferita (secca, ninfa, streamer, cane, spinning) e quattro voti da 0 a 100 (ferrata, cappotto, camminata, aperitivo).",
+      "I voti li d\u00e0 la giuria, cio\u00e8 gli amministratori. Non contano in classifica: contano per l\u2019onore."
+    ]],
+    ["\ud83d\udd14 Notifiche", [
+      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso. Sorpassi in classifica: a chi \u00e8 stato superato.",
+      "Cambio coppie (\u201cTutti con tutti\u201d), vigilia dell\u2019evento alle 20:00, biscotti della fortuna e avvisi delle penitenze: le manda lo script, anche con l\u2019app chiusa.",
+      "Messaggi scritti a mano: gli amministratori possono mandarli ai partecipanti di un evento.",
+      "Le notifiche arrivano solo sui telefoni in cui sono state attivate (riquadro Notifiche nella Home)."
+    ]],
+    ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
+      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare.",
+      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, i consigli."
+    ]]
+  ];
+}
+function renderRules(app) {
+  var back = el("button", "link", "\u2190 Home"); back.onclick = function () { go("home"); };
+  app.appendChild(back);
+  app.appendChild(el("h1", "", "\ud83d\udcdc Regolamento"));
+  app.appendChild(el("p", "sub", "Pess, Grapin e Capott: le regole ufficiali. Valgono finch\u00e9 nessuno trova un cavillo."));
+  var box = el("div", "rules");
+  rulesData().forEach(function (ch, i) {
+    var d = el("details"); if (i === 0) d.open = true;
+    d.appendChild(el("summary", "", ch[0]));
+    var ul = el("ul"); ch[1].forEach(function (t) { ul.appendChild(el("li", "", t)); }); d.appendChild(ul);
+    box.appendChild(d);
+  });
+  app.appendChild(box);
+  app.appendChild(el("p", "note", "Regolamento della versione " + APP_VERSION + "."));
 }
 
 // ---------- WALL OF SHAME: albo d'oro di tutti gli eventi conclusi ----------
