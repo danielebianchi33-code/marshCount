@@ -97,7 +97,8 @@ textarea.bio{font-family:inherit;font-size:1rem;min-height:120px;background:var(
 .skc .skh{font-size:1rem;white-space:normal}
 .skc .skbar{height:10px;margin-top:4px}
 .skj{font-size:.86rem;color:var(--muted);margin-top:3px}
-.skg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:6px}
+.skg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:6px}
+.skg .skh span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .skh{display:flex;justify-content:space-between;gap:4px;font-size:.8rem;font-weight:600;white-space:nowrap}
 .skh span{overflow:hidden;text-overflow:ellipsis}
 .skbar{height:6px;border-radius:999px;background:var(--av);overflow:hidden;margin-top:3px}
@@ -1314,14 +1315,16 @@ function renderFish(app) {
 
 // ---------- PROFILO ----------
 // ---------- SCHEDA TECNICA (skill dei pescatori, voti della giuria: solo amministratori) ----------
-// bios[i].skills = { tec: "secca"|"ninfa"|"streamer"|"cane"|"spinning", ferrata, cappotto, camminata, aperitivo (0-100) }; ogni voce \u00e8 facoltativa
+// bios[i].skills = { tec: "secca"|"ninfa"|"streamer"|"cane"|"spinning", ferrata, cappotto, camminata, aperitivo, nodi, ittiche (0-100) }; ogni voce \u00e8 facoltativa
 var SK_TEC = [["secca", "Secca", "\ud83e\udeb6"], ["ninfa", "Ninfa", "\ud83d\udc1b"], ["streamer", "Streamer", "\ud83d\udc1f"], ["cane", "Cane", "\ud83d\udc15"], ["spinning", "Spinning", "\ud83c\udf00"]];
 var SK_LIST = [
   ["ferrata", "Ferrata", "\u26a1", ["Ferra quando il pesce \u00e8 gi\u00e0 tornato a casa.", "Ferrata onesta: una su due tiene.", "Ferrata da manuale: il pesce non fa in tempo a pentirsi."]],
   ["cappotto", "Cappotto", "\ud83e\udde5", ["Il cappotto lo vede solo in vetrina.", "Ogni tanto se lo infila, d\u2019estate e d\u2019inverno.", "Cappotto su misura: torna a mani vuote, ma con stile."]],
   ["camminata", "Camminata", "\ud83e\udd7e", ["Dal parcheggio al primo sasso, e l\u00ec resta.", "Cammina il giusto: fino al buco buono e poi al grotto.", "Risale la valle come un camoscio con gli stivali."]],
-  ["aperitivo", "Aperitivo", "\ud83c\udf77", ["Un bicchiere e mezzo, poi gazzosa.", "Puntuale all\u2019aperitivo, senza esagerare (quasi mai).", "All\u2019aperitivo non manca mai: il vero campione del gruppo."]]
-];
+  ["aperitivo", "Aperitivo", "\ud83c\udf77", ["Un bicchiere e mezzo, poi gazzosa.", "Puntuale all\u2019aperitivo, senza esagerare (quasi mai).", "All\u2019aperitivo non manca mai: il vero campione del gruppo."]],
+  ["nodi", "Conoscenze tecniche e nodi", "\ud83e\udea2", ["Il suo nodo preferito \u00e8 quello alla lenza. Per sbaglio.", "Lega bene, se nessuno lo guarda e non c\u2019\u00e8 vento.", "Clinch, blood knot e tecnica da enciclopedia: lo chiamano per i nodi impossibili."], "Nodi"],
+  ["ittiche", "Conoscenze ittiche", "\ud83d\udc20", ["Per lui \u00e8 tutto \u201cuna trota\u201d, anche il cavedano.", "Distingue una fario da un\u2019iridea, quasi sempre al primo colpo.", "Riconosce il pesce dalla bollata e ti dice pure dove ha passato l\u2019inverno."], "Ittica"]
+];                                                                        // 5\u00b0 campo (facoltativo): nome breve per la scheda compatta della Home
 function skVal(v) { var n = Number(v); return v === undefined || v === null || v === "" || !isFinite(n) ? null : Math.max(0, Math.min(100, Math.round(n))); }
 // scheda completa nella pagina del profilo (sotto foto e descrizione)
 function skCard(bio) {
@@ -1353,7 +1356,7 @@ function skMini(bio) {
     var g = el("div", "skg");
     vals.forEach(function (x) {
       var v = skVal(sk[x[0]]), c = el("div", "skc2");
-      var h = el("div", "skh"); h.appendChild(el("span", "", x[2] + " " + x[1])); h.appendChild(el("b", "", String(v))); c.appendChild(h);
+      var h = el("div", "skh"); h.appendChild(el("span", "", x[2] + " " + (x[4] || x[1]))); h.appendChild(el("b", "", String(v))); c.appendChild(h);
       var bar = el("div", "skbar"); bar.setAttribute("role", "meter"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(v)); bar.setAttribute("aria-label", x[1]);
       var fill = el("i"); fill.style.width = v + "%"; bar.appendChild(fill); c.appendChild(bar);
       g.appendChild(c);
@@ -3612,7 +3615,7 @@ function eventCupsBox(ev) {
   if (!any) sec.appendChild(el("p", "note", "Nessuna coppa assegnata, per ora. I pretendenti lucidano gi\u00e0 la mensola."));
   return sec;
 }
-var APP_VERSION = "3.17.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.19.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -3696,7 +3699,7 @@ function rulesData() {
       "I trofei non danno punti in classifica: solo gloria, e prese in giro per l\u2019eternit\u00e0."
     ]],
     ["\ud83d\udccb Scheda tecnica", [
-      "Ogni pescatore ha la sua scheda: tecnica preferita (secca, ninfa, streamer, cane, spinning) e quattro voti da 0 a 100 (ferrata, cappotto, camminata, aperitivo).",
+      "Ogni pescatore ha la sua scheda: tecnica preferita (secca, ninfa, streamer, cane, spinning) e " + SK_LIST.length + " voti da 0 a 100 (" + SK_LIST.map(function (x) { return x[1].toLowerCase(); }).join(", ") + ").",
       "I voti li d\u00e0 la giuria, cio\u00e8 gli amministratori. Non contano in classifica: contano per l\u2019onore."
     ]],
     ["\ud83d\udd14 Notifiche", [
