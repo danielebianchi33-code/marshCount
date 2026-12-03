@@ -86,6 +86,7 @@ textarea.bio{font-family:inherit;font-size:1rem;min-height:120px;background:var(
 .rules li{margin-top:4px}
 .rules h3{margin:14px 0 4px;font-size:1rem}
 .ckr{align-items:flex-start}
+.ckturn{margin:0;font-size:.75rem;white-space:nowrap}
 .duel{position:relative;margin-top:12px;padding:10px 34px 10px 12px;border:1px solid var(--accent);border-radius:12px;background:var(--card)}
 .duel .wt{font-weight:700;margin-bottom:4px}
 .duel .x2{position:absolute;top:6px;right:6px}
@@ -3364,7 +3365,7 @@ function bookSheet(it, d) {
   setTimeout(function () { sh.classList.add("on"); b.focus(); }, 10);
 }
 
-var APP_VERSION = "3.14.3";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.14.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -3417,6 +3418,7 @@ function rulesData() {
       "Penitenza: si risponde con \u201cAccetta\u201d o \u201cRifiuta\u201d (sulla notifica con Android, nell\u2019app con iPhone). Rifiutata: \u2212" + PEN + " subito.",
       "Accettata: tutti vengono avvisati e parte un\u2019ora di tempo (" + Math.round(CK_HOUR / 60000) + " minuti). Il compagno di squadra (o un amministratore, se pesca da solo) conferma con \u201cConfermo: l\u2019ha fatta\u201d: 0 punti. A 10 minuti dalla fine arriva un avviso.",
       "Ora scaduta senza conferma: \u2212" + PEN + " e tutti lo sanno. Penitenza mai accettata n\u00e9 rifiutata: \u2212" + PEN + " a mezzanotte.",
+      "La frase del biscotto resta sotto il nome del pescatore, visibile a tutti, per tutta la giornata, anche dopo il cambio coppie (con scritto di che turno era). Le penitenze restano finch\u00e9 non sono fatte, rifiutate o scadute, e poi mostrano l\u2019esito.",
       "Nessuno pu\u00f2 confermarsi la penitenza da solo. I biscotti a mano li aggiungono solo gli amministratori."
     ]],
     ["\u2694\ufe0f Guadino di sfida", [
@@ -3866,7 +3868,13 @@ function dayPairs(ev, d, pairs) {
         if (canEdit) { cr.appendChild(cam); cr.appendChild(lib); cr.appendChild(x); }
         fr.appendChild(cr);
       });
-      cks(ev, d).forEach(function (c) { if (c.scope === "single" && c.who === name && ((c.t || 0) === cur || (c.auto && c.kind === "penance"))) fr.appendChild(cookieRow(c, "", canEdit)); });
+      // biscotti del pescatore: tutti quelli del giorno, anche dei turni prima del cambio coppie (quelli di coppia del turno in corso stanno nel riquadro della coppia)
+      cks(ev, d).forEach(function (c) {
+        if (c.who !== name || (c.scope === "pair" && (c.t || 0) === cur)) return;
+        var row = cookieRow(c, "", canEdit), tt = c.t || 0;
+        if (tt !== cur || c.scope === "pair") row.insertBefore(el("span", "note ckturn", (c.scope === "pair" ? "di coppia \u00b7 " : "") + "turno " + (tt + 1)), row.querySelector(".x2"));
+        fr.appendChild(row);
+      });
 
       var panel = el("div", "panel"); panel.hidden = true;
       var mode = "";
