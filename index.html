@@ -221,6 +221,64 @@ select{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);bor
 @keyframes wave{to{transform:translateX(-50%)}}
 @keyframes jump{0%{transform:translate(-170px,70px) rotate(-55deg);opacity:1}50%{transform:translate(-40px,-170px) rotate(0)}90%{opacity:1}100%{transform:translate(110px,80px) rotate(60deg);opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.jump{display:none}.s0{left:6%}.s1{left:36%}.s2{left:62%}.s3{left:18%}.s4{left:48%}}
+/* ===== LIBRO DELL'EVENTO (scatola di esche) ===== */
+.card.bk{margin-bottom:14px}
+.card.bk>.note{margin:2px 0 12px}
+.bkbox{position:relative;perspective:1100px;margin:4px auto;max-width:420px;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+.bkbox:focus-visible{box-shadow:0 0 0 3px var(--accent);border-radius:18px}
+.bkbase{position:relative;border-radius:18px;padding:10px;background:var(--av);border:2px solid var(--border);box-shadow:var(--sh)}
+.bkbox:not(.open) .bkbase{height:200px;overflow:hidden}
+.bkin{display:grid;gap:10px;min-height:170px}
+.bkempty{margin:auto;color:var(--muted);text-align:center;padding:50px 10px}
+.bkday{background:var(--card);border-radius:14px;padding:8px 6px 6px;border:1px solid var(--border)}
+.bkdl{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);font-weight:800;margin:0 6px 4px}
+.bkrow{display:flex;flex-wrap:wrap;padding:2px 0 4px;border-radius:10px;background:repeating-linear-gradient(180deg,var(--av) 0 14px,var(--border) 14px 16px,var(--av) 16px 30px)}
+.bkfly{position:relative;width:33.33%;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:4px 2px;color:var(--text);cursor:pointer;border-radius:10px;font:inherit}
+.bkfly:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bkfly svg{width:78px;height:48px;filter:drop-shadow(0 2px 1px rgba(13,43,46,.35));transition:transform .15s}
+.bkfly:active svg{transform:translateY(-2px) rotate(-3deg)}
+.bkfly span{font-size:.66rem;color:var(--muted);font-weight:700}
+.bkfly.new::before{content:"";position:absolute;top:4px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--card)}
+.bklid{position:absolute;inset:0;z-index:3;border-radius:18px;transform-origin:50% 0;transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .2s .5s;
+  background:linear-gradient(180deg,#14999b,#0b6d6f);box-shadow:inset 0 0 0 3px rgba(255,255,255,.12),0 5px 0 rgba(11,80,82,.55),0 12px 24px rgba(13,43,46,.18);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;overflow:hidden}
+.bklid::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 0,transparent 0 11px,rgba(255,255,255,.08) 12px 13px,transparent 14px);background-size:26px 14px}
+.bkhinge{position:absolute;top:-3px;width:44px;height:10px;border-radius:5px;background:#e6f3ee;opacity:.85;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.bkhinge.l{left:26px}.bkhinge.r{right:26px}
+.bkplate{position:relative;background:var(--card);color:var(--text);border-radius:14px;padding:10px 18px 12px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.18);min-width:220px;max-width:92%}
+.bkplate small{display:block;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.bkplate b{display:block;font-size:1.2rem;font-weight:800;margin:2px 0}
+.bkplate i{font-style:normal;font-size:.8rem;color:var(--teal);font-weight:700;overflow-wrap:anywhere}
+.bkcount{position:relative;margin-top:12px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;color:#fff;font-weight:800;font-size:.9rem}
+.bkcount .dot{background:var(--accent);color:#fff;border-radius:999px;padding:2px 9px;font-size:.8rem}
+.bkcount .nu{background:#fff;color:#0b6d6f;border-radius:999px;padding:2px 8px;font-size:.72rem}
+.bktap{position:relative;margin-top:6px;color:#dff5f1;font-size:.8rem}
+.bklatch{position:absolute;bottom:-2px;left:50%;width:54px;height:16px;margin-left:-27px;border-radius:7px 7px 0 0;background:var(--accent)}
+.bkbox.open{cursor:default}
+.bkbox.open .bklid{transform:rotateX(-104deg);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.bklid{transition:none}}
+.bkclose{display:block;margin:12px auto 0}
+.bkclose[hidden]{display:none}
+.bklegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 2px 0;font-size:.8rem;color:var(--muted)}
+.bklegend span{display:flex;align-items:center;gap:4px}
+.bklegend svg{width:34px;height:22px}
+.bkhk{stroke:#7d8a90}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bkhk{stroke:#c9ced2}}
+.bklegend b{color:var(--text)}
+.bksheet{position:fixed;inset:0;z-index:130;background:rgba(13,43,46,.45);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
+.bksheet.on{opacity:1}
+.bkcard{width:100%;max-width:520px;max-height:85vh;overflow:auto;background:var(--card);color:var(--text);border-radius:22px 22px 0 0;padding:16px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2);transform:translateY(20px);transition:transform .2s;box-sizing:border-box}
+.bksheet.on .bkcard{transform:none}
+.bkhd{display:flex;align-items:center;gap:12px}
+.bkic{flex:none;width:84px;height:56px;background:var(--av);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.bkic svg{width:76px;height:48px}
+.bkkind{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--teal);font-weight:800}
+.bkcard h3{margin:2px 0 0;font-size:1.08rem;line-height:1.3;overflow-wrap:anywhere}
+.bkwhen{color:var(--muted);font-size:.82rem;margin-top:2px}
+.bkcard p{line-height:1.5;margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.bktag{display:inline-block;margin-top:12px;background:var(--av);border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:800}
+.bktag.plus{background:#dff3e7;color:#1b6a3c}.bktag.minus{background:#fde6dc;color:#a3381a}
+.bkcard .btn{margin-top:16px;width:100%}
 </style>
 </head>
 <body>
@@ -857,6 +915,7 @@ function renderEvent(app) {
   rc.onclick = function () { go("rank", ev.id); };
   rc.style.marginBottom = "14px";
   app.appendChild(rc);
+  app.appendChild(bookBox(ev));                                             // libro dell'evento, sotto la classifica (lo vedono tutti)
   if (!ev.players && adm) ev.players = eventPlayers(ev);
   var dp = el("details"); dp.style.marginTop = "0"; dp.style.marginBottom = "18px";
   var sp = el("summary", "", ""); dp.appendChild(sp);
@@ -1465,6 +1524,7 @@ function syncBuild() {
     Object.keys(ev.cookies || {}).forEach(function (d) { (ev.cookies[d] || []).forEach(function (c) { if (c.id) m["ck:" + ev.id + ":" + d + ":" + c.id] = JSON.stringify(c); }); });
     Object.keys(ev.steps || {}).forEach(function (d) { Object.keys(ev.steps[d] || {}).forEach(function (n) { m["step:" + ev.id + ":" + d + ":" + n] = JSON.stringify({ n: ev.steps[d][n] }); }); });
     Object.keys(ev.duels || {}).forEach(function (d) { (ev.duels[d] || []).forEach(function (du) { if (du.id) m["duel:" + ev.id + ":" + d + ":" + du.id] = JSON.stringify(du); }); });
+    Object.keys(ev.book || {}).forEach(function (id) { m["ntf:" + ev.id + ":" + id] = JSON.stringify(ev.book[id]); });   // libro dell'evento (lo scrive solo lo script)
   });
   return m;
 }
@@ -1472,11 +1532,13 @@ function syncBuild() {
 function syncDetect(meta) {
   var cur = syncBuild(), now = Date.now();
   Object.keys(cur).forEach(function (k) {
+    if (k.indexOf("ntf:") === 0) return;              // libro dell'evento: lo scrive solo lo script, l'app non lo invia mai
     var h = syncHash(cur[k]), r = meta.recs[k];
     if (r && r.force) return;                         // in attesa della versione del foglio
     if (!r || r.d || r.h !== h) meta.recs[k] = { u: now, h: h, d: 0, sent: false };
   });
   Object.keys(meta.recs).forEach(function (k) {
+    if (k.indexOf("ntf:") === 0) return;              // ...e non lo cancella mai
     if (!(k in cur) && !meta.recs[k].d) meta.recs[k] = { u: now, h: "", d: 1, sent: false };
   });
   return cur;
@@ -1527,6 +1589,12 @@ function syncPut(r) {
   }
   var ev2 = events.filter(function (e) { return e.id === p[1]; })[0];
   if (!ev2) return;
+  if (t === "ntf") {                                   // libro dell'evento: ntf:evento:id (l'id pu\u00f2 contenere i due punti)
+    if (!ev2.book) ev2.book = {};
+    var nid = p.slice(2).join(":");
+    if (r.d) delete ev2.book[nid]; else ev2.book[nid] = v;
+    return;
+  }
   var d = p[2];
   if (t === "day") {
     if (r.d) { delete ev2.days[d]; if (ev2.turns) delete ev2.turns[d]; if (ev2.cont) delete ev2.cont[d]; }
@@ -1558,7 +1626,7 @@ function syncPut(r) {
 }
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
-  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9 };
+  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10 };
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
     return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
@@ -1622,7 +1690,7 @@ function syncNow() {
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
   function pending() {
-    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9 };
+    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10 };
     Object.keys(meta.recs).forEach(function (k) {
       var r = meta.recs[k];
       if (!r.sent) out.push(r.d ? { k: k, u: r.u, d: 1 } : { k: k, u: r.u, d: 0, v: cur[k] });
@@ -2368,7 +2436,7 @@ function pushPhrase(who, fish, pts) {
   return notifPick("c" + (pts <= 1 ? "l" : pts >= 4 ? "h" : "g"), all, allowed).replace(/\{chi\}/g, who).replace(/\{pesce\}/g, fish);
 }
 function notifBuild(c, ev) {
-  return { id: c.id, who: c.who, t: Date.now(), to: ev ? eventPlayers(ev) : undefined,   // to = solo i partecipanti dell'evento
+  return { id: c.id, who: c.who, t: Date.now(), ev: ev ? ev.id : undefined, to: ev ? eventPlayers(ev) : undefined,   // to = solo i partecipanti dell'evento
     title: "\ud83c\udfa3 " + c.who + " ha preso: " + c.fish,
     body: ptsTxt(c.points) + ". " + pushPhrase(c.who, c.fish, c.points) };
 }
@@ -2389,7 +2457,7 @@ function notifFlush() {
   var chain = Promise.resolve();
   q.forEach(function (n) {
     chain = chain.then(function () {
-      return photoPost(cfg, { action: "notify", id: n.id, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: n.url || "./" })
+      return photoPost(cfg, { action: "notify", id: n.id, ev: n.ev, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: n.url || "./" })
         .then(function () { lsSet(K_NQ, (lsGet(K_NQ) || []).filter(function (x) { return x.id !== n.id; })); })
         .catch(function () {});                                     // resta in coda e si riprova
     });
@@ -2734,7 +2802,7 @@ function rankCheck() {
       var chi = rankNames(by), many = by.length > 1;
       var q = lsGet(K_NQ) || [];
       q.push({ id: "ov:" + ev.id + ":" + x + ":" + by.join("+") + ":" + b[x].total + ":" + by.map(function (y) { return b[y].total; }).join("+"),
-        toWho: x, t: Date.now(),
+        toWho: x, t: Date.now(), ev: ev.id,
         title: "\ud83d\udcc9 Sorpasso! Ti ha superato " + chi,
         body: rankPhrase(many, chi) + " Ora sei a " + ptsTxt(b[x].total) + "." });
       lsSet(K_NQ, q);
@@ -3029,7 +3097,7 @@ function duelStart(ev, d, cur, me, b) {
   saveEvents();
   if (syncCfg()) {                                                    // avviso a tutti i partecipanti
     var to = eventPlayers(ev).filter(function (n) { return n !== me; }), q = lsGet(K_NQ) || [];
-    q.push({ id: "duel:" + du.id, t: Date.now(), who: me, to: to, title: "\u2694\ufe0f Guadino di sfida!",
+    q.push({ id: "duel:" + du.id, t: Date.now(), ev: ev.id, who: me, to: to, title: "\u2694\ufe0f Guadino di sfida!",
       body: me + " ha sfidato " + b + ": " + DUEL_MIN + " minuti di duello. Chi fa pi\u00f9 punti si prende i pesci dell\u2019altro; a pari punti vince " + b + ".", url: "./" });
     lsSet(K_NQ, q); notifFlush();
   }
@@ -3081,7 +3149,7 @@ function msgBox(ev) {
   var me = authGet() ? authGet().who : "", dm = el("details", "msgd"); dm.style.marginTop = "0"; dm.style.marginBottom = "18px";
   dm.appendChild(el("summary", "", "\ud83d\udce3 Messaggio ai partecipanti"));
   var to = eventPlayers(ev).filter(function (n) { return n !== me; });
-  dm.appendChild(el("p", "note", "Arriva come notifica a " + (to.length ? to.join(", ") : "nessuno") + (to.length ? " (a te no: lo sai gi\u00e0)." : ".") + " Solo chi ha attivato le notifiche lo riceve; nell\u2019app non resta traccia."));
+  dm.appendChild(el("p", "note", "Arriva come notifica a " + (to.length ? to.join(", ") : "nessuno") + (to.length ? " (a te no: lo sai gi\u00e0)." : ".") + " Solo chi ha attivato le notifiche lo riceve; resta scritto nel Libro dell\u2019evento."));
   var lt = el("label", "f", "Titolo"); lt.htmlFor = "msgt";
   var ti = el("input"); ti.type = "text"; ti.id = "msgt"; ti.maxLength = MSG_TITLE_MAX; ti.placeholder = "Es. Cambio di programma"; ti.autocomplete = "off";
   var lb = el("label", "f", "Messaggio"); lb.htmlFor = "msgb";
@@ -3101,7 +3169,7 @@ function msgBox(ev) {
     if (!cfg) { err.textContent = "Per mandare notifiche serve la sincronizzazione attiva (riquadro Sincronizzazione nella Home)."; return; }
     if (!confirm("Mandare la notifica a " + to.length + (to.length === 1 ? " partecipante?" : " partecipanti?"))) return;
     var q = lsGet(K_NQ) || [], id = "msg:" + ev.id + ":" + Date.now().toString(36);
-    q.push({ id: id, t: Date.now(), who: me, to: to.slice(), title: t, body: body, url: "./" });
+    q.push({ id: id, t: Date.now(), ev: ev.id, who: me, to: to.slice(), title: t, body: body, url: "./" });
     lsSet(K_NQ, q);
     ti.value = ""; tb.value = ""; cnt.textContent = "0/" + MSG_BODY_MAX;
     st.textContent = "Messaggio in partenza\u2026";
@@ -3114,7 +3182,189 @@ function msgBox(ev) {
   return dm;
 }
 
-var APP_VERSION = "3.13.3";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+// ---------- LIBRO DELL'EVENTO: una scatola di esche, un'esca per ogni notifica e ogni biscotto della fortuna ----------
+// Le notifiche le salva lo script (record ntf:evento:id, da 3.14.3 in poi); i biscotti arrivano dai loro record (ck:).
+// Mosca secca = catture, vigilia, messaggi; streamer = sorpassi, duelli, cambio coppie; ninfa = biscotti (e avvisi delle penitenze).
+// Gli ami sono disegnati sempre SENZA ardiglione: gambo, curva e punta liscia.
+var K_BOOK = "coppie.libro.v1";                                          // ultima apertura della scatola per evento (pallino delle esche nuove)
+var BK = { open: {} };                                                   // scatole aperte (restano aperte se la pagina si ridisegna)
+function bkHook(x) {
+  return '<g class="bkhk" fill="none" stroke="#c9ced2" stroke-width="1.6" stroke-linecap="round"><circle cx="' + x + '" cy="13" r="2.3"/>' +
+    '<path d="M' + (x + 2.3) + ' 13 H' + (x + 34) + ' C' + (x + 44) + ' 13 ' + (x + 46) + ' 30 ' + (x + 36) + ' 31 C' + (x + 30) + ' 31.5 ' + (x + 28) + ' 26 ' + (x + 30) + ' 22"/></g>';
+}
+function bkDry(c) {
+  return '<svg viewBox="0 0 64 40" aria-hidden="true">' + bkHook(8) +
+    '<g stroke="' + c.tail + '" stroke-width="1" stroke-linecap="round"><path d="M41 13 L56 9"/><path d="M41 13 L57 13"/><path d="M41 13 L56 16"/></g>' +
+    '<path d="M18 11 H41 L41 15 H20 Z" fill="' + c.body + '"/><g stroke="#e9e2cf" stroke-width=".8" opacity=".7"><path d="M24 11v4M29 11v4M34 11v4"/></g>' +
+    '<path d="M17 12 C15 2 19 -1 22 3 Z" fill="' + c.wing + '" opacity=".9"/><path d="M19 12 C20 1 25 0 25 5 Z" fill="' + c.wing + '" opacity=".75"/>' +
+    '<g stroke="' + c.hackle + '" stroke-width="1.1" stroke-linecap="round"><path d="M16 13 L10 5"/><path d="M16 13 L9 9"/><path d="M16 13 L8 14"/><path d="M16 13 L10 21"/><path d="M16 13 L15 23"/><path d="M16 13 L21 22"/><path d="M16 13 L22 5"/></g></svg>';
+}
+function bkNymph(c) {
+  return '<svg viewBox="0 0 64 40" aria-hidden="true">' + bkHook(8) +
+    '<g stroke="' + c.tail + '" stroke-width="1" stroke-linecap="round"><path d="M41 15 L51 13"/><path d="M41 15 L51 18"/></g>' +
+    '<path d="M17 11 C24 9 36 11 42 13 C36 18 24 19 17 17 Z" fill="' + c.body + '"/>' +
+    '<g stroke="' + c.rib + '" stroke-width="1.1"><path d="M22 10.5v7M26 10.3v7.6M30 10.6v7.2M34 11.2v6.4M38 12v4.6"/></g>' +
+    '<path d="M16 12 C14 15 15 18 18 18" fill="' + c.thorax + '"/><g stroke="' + c.thorax + '" stroke-width="1" stroke-linecap="round"><path d="M17 17 L14 22"/><path d="M19 17 L19 23"/></g>' +
+    '<circle cx="13.5" cy="14" r="4.3" fill="' + c.bead + '"/><circle cx="12.3" cy="12.6" r="1.3" fill="#fff" opacity=".7"/></svg>';
+}
+function bkStreamer(c) {
+  return '<svg viewBox="0 0 64 40" aria-hidden="true">' + bkHook(6) +
+    '<path d="M14 11 C26 6 44 6 62 12 C48 13 30 15 14 16 Z" fill="' + c.wing + '"/>' +
+    '<path d="M16 12 C30 9 46 10 60 12.5" stroke="' + c.flash + '" stroke-width="1" fill="none" opacity=".9"/>' +
+    '<path d="M14 14 C28 16 44 17 58 16" stroke="' + c.belly + '" stroke-width="2" fill="none" opacity=".85"/>' +
+    '<path d="M8 11 H17 V16 H8 Z" fill="' + c.head + '"/><circle cx="12" cy="13.4" r="1.9" fill="#f4e04d"/><circle cx="12" cy="13.4" r=".9" fill="#111"/></svg>';
+}
+var BK_PAL = {
+  dry: [{ tail: "#d8c8a8", body: "#9b6b3d", wing: "#e8e4da", hackle: "#7a5230" }, { tail: "#cfcfcf", body: "#e2c44b", wing: "#f1efe8", hackle: "#b88a3e" }, { tail: "#bfae8e", body: "#4f6a3a", wing: "#dcd6c8", hackle: "#3e2f22" }],
+  nym: [{ tail: "#7a5c3c", body: "#7c6043", rib: "#d9b44a", thorax: "#3b2a1c", bead: "#d6a92c" }, { tail: "#5f6b4b", body: "#6d7b52", rib: "#e7e2c8", thorax: "#2e3324", bead: "#c87533" }, { tail: "#4a4a4a", body: "#3d3d3d", rib: "#9fd0ff", thorax: "#222", bead: "#d6d6d6" }],
+  str: [{ wing: "#2e2a26", flash: "#d7c26a", belly: "#c7442e", head: "#1f1f1f" }, { wing: "#e9e4d6", flash: "#a9d6ff", belly: "#7fb36b", head: "#e0b24a" }, { wing: "#6b3b88", flash: "#f0c0ff", belly: "#2a2a2a", head: "#3a1d4a" }]
+};
+var BK_KIND = {
+  cattura: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Cattura" },
+  vigilia: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Vigilia" },
+  messaggio: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Messaggio degli admin" },
+  sorpasso: { draw: bkStreamer, pal: "str", lbl: "Streamer", what: "Sorpasso" },
+  duello: { draw: bkStreamer, pal: "str", lbl: "Streamer", what: "Guadino di sfida" },
+  cambio: { draw: bkStreamer, pal: "str", lbl: "Streamer", what: "Cambio coppie" },
+  biscotto: { draw: bkNymph, pal: "nym", lbl: "Ninfa", what: "Biscotto della fortuna" },
+  penitenza: { draw: bkNymph, pal: "nym", lbl: "Ninfa", what: "Penitenza" }
+};
+// tipo di notifica dall'id con cui è partita
+function bkKindOf(id) {
+  var p = String(id).split(":")[0];
+  if (p === "ov") return "sorpasso";
+  if (p === "duel" || p === "duw" || p === "dur") return "duello";
+  if (p === "rem") return "cambio";
+  if (p === "eve") return "vigilia";
+  if (p === "msg") return "messaggio";
+  if (p === "ckok" || p === "ckdone" || p === "ckw10" || p === "ckexp") return "penitenza";
+  return "cattura";
+}
+function bkHm(ts) { var x = new Date(ts); return ("0" + x.getHours()).slice(-2) + ":" + ("0" + x.getMinutes()).slice(-2); }
+function bkDayLbl(d) { return parse(d).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }); }
+// ora di un biscotto: quella salvata (automatici) o quella nascosta nell'id (a mano); se manca, mezzogiorno del suo giorno
+function bkCookieAt(c, d) {
+  if (Number(c.at)) return Number(c.at);
+  var t = parseInt(String(c.id || "").slice(0, -3), 36);
+  if (t > 1e12 && ymd(new Date(t)) === d) return t;
+  return parse(d).getTime() + 12 * 3600000;
+}
+function bkCookieTag(c, d) {
+  if (c.kind === "msg") return { t: c.text ? "Solo da ridere" : "Biscotto vuoto", pm: 0 };
+  var pts = cookiePts(c, d), sc = c.scope === "pair" ? " di squadra" : "";
+  if (c.kind === "penance") {
+    if (!c.auto) return c.done ? { t: "Penitenza fatta", pm: 0 } : { t: "Penitenza non fatta · −" + nf(PEN), pm: -1 };
+    if (c.st === "done") return { t: "Penitenza fatta" + (c.by ? " · confermata da " + c.by : ""), pm: 0 };
+    if (c.st === "refused") return { t: "Rifiutata · −" + nf(PEN), pm: -1 };
+    if (pts < 0) return { t: "Non fatta in tempo · −" + nf(PEN), pm: -1 };
+    return { t: c.st === "accepted" ? "Accettata: il cronometro corre" : "In attesa di risposta", pm: 0 };
+  }
+  return { t: (pts > 0 ? "+" : pts < 0 ? "−" : "") + nf(Math.abs(pts)) + (Math.abs(pts) === 1 ? " punto" : " punti") + sc, pm: pts > 0 ? 1 : pts < 0 ? -1 : 0 };
+}
+// tutte le esche dell'evento, in ordine di tempo
+function bookItems(ev) {
+  var out = [];
+  Object.keys(ev.book || {}).forEach(function (id) {
+    var n = ev.book[id]; if (!n) return;
+    var at = Number(n.at) || 0;
+    out.push({ k: bkKindOf(n.id || id), at: at, d: at ? ymd(new Date(at)) : ev.start, title: n.title || "", body: n.body || "", toWho: n.toWho || "" });
+  });
+  Object.keys(ev.cookies || {}).forEach(function (d) {
+    (ev.cookies[d] || []).forEach(function (c) {
+      var who = c.who || (c.members || []).join(" e ");
+      var tg = bkCookieTag(c, d);
+      out.push({ k: "biscotto", at: bkCookieAt(c, d), d: d, title: "Biscotto della fortuna" + (who ? " · " + who : ""), body: c.text || "", tag: tg.t, pm: tg.pm, empty: c.kind === "msg" && !c.text });
+    });
+  });
+  out.sort(function (a, b) { return a.at - b.at; });
+  return out;
+}
+function bookBox(ev) {
+  var items = bookItems(ev), seen = (lsGet(K_BOOK) || {})[ev.id] || 0, opened = !!BK.open[ev.id];
+  var sec = el("div", "card bk");
+  sec.appendChild(el("div", "t", "📖 Libro dell’evento"));
+  sec.appendChild(el("p", "note", "Ogni notifica e ogni biscotto della fortuna dell’evento finisce qui dentro, appeso a un’esca. Le prove di tutto quello che è successo (e che qualcuno negherà)."));
+  var box = el("div", "bkbox" + (opened ? " open" : ""));
+  box.setAttribute("role", "button"); box.tabIndex = 0;
+  box.setAttribute("aria-label", "Apri il libro dell’evento"); box.setAttribute("aria-expanded", opened ? "true" : "false");
+  var base = el("div", "bkbase"), inside = el("div", "bkin");
+  var idx = { dry: 0, nym: 0, str: 0 }, newOnes = 0;
+  if (!items.length) inside.appendChild(el("p", "bkempty", "Qui non abbocca niente. Per ora."));
+  var byDay = {}, days = [];
+  items.forEach(function (it) {
+    var K = BK_KIND[it.k], p = BK_PAL[K.pal];
+    it.svg = K.draw(p[idx[K.pal]++ % p.length]);
+    it.nu = it.at > seen; if (it.nu) newOnes++;
+    if (!byDay[it.d]) { byDay[it.d] = []; days.push(it.d); }
+    byDay[it.d].push(it);
+  });
+  days.sort().forEach(function (d) {
+    var pn = el("div", "bkday");
+    pn.appendChild(el("div", "bkdl", bkDayLbl(d)));
+    var row = el("div", "bkrow");
+    byDay[d].forEach(function (it) {
+      var K = BK_KIND[it.k], b = el("button", "bkfly" + (it.nu && seen ? " new" : "")); b.type = "button";
+      b.setAttribute("aria-label", K.lbl + ": " + K.what + ", " + bkDayLbl(d) + " " + bkHm(it.at));
+      b.innerHTML = it.svg; b.appendChild(el("span", "", bkHm(it.at)));
+      b.onclick = function (e) { e.stopPropagation(); bookSheet(it, d); };
+      row.appendChild(b);
+    });
+    pn.appendChild(row); inside.appendChild(pn);
+  });
+  base.appendChild(inside); box.appendChild(base);
+  var lid = el("div", "bklid"); lid.setAttribute("aria-hidden", "true");
+  lid.appendChild(el("div", "bkhinge l")); lid.appendChild(el("div", "bkhinge r"));
+  var plate = el("div", "bkplate");
+  plate.appendChild(el("small", "", "Pess, Grapin e Capott")); plate.appendChild(el("b", "", "Libro dell’evento")); plate.appendChild(el("i", "", ev.name));
+  lid.appendChild(plate);
+  var cnt = el("div", "bkcount"), dot = el("span", "dot", String(items.length));
+  cnt.appendChild(dot); cnt.appendChild(document.createTextNode(items.length === 1 ? " esca nella scatola" : " esche nella scatola"));
+  if (seen && newOnes) cnt.appendChild(el("span", "nu", newOnes === 1 ? "1 nuova" : newOnes + " nuove"));
+  lid.appendChild(cnt);
+  lid.appendChild(el("div", "bktap", "Tocca per aprire"));
+  lid.appendChild(el("div", "bklatch"));
+  box.appendChild(lid);
+  var close = el("button", "btn small bkclose", "Chiudi la scatola"); close.type = "button";
+  function setOpen(o) {
+    BK.open[ev.id] = o; box.classList.toggle("open", o); box.setAttribute("aria-expanded", o ? "true" : "false"); close.hidden = !o;
+    if (o) { var m = lsGet(K_BOOK) || {}; m[ev.id] = Date.now(); lsSet(K_BOOK, m); }   // da qui in poi le esche sono «viste»
+  }
+  close.hidden = !opened;
+  box.onclick = function () { if (!box.classList.contains("open")) setOpen(true); };
+  box.onkeydown = function (e) { if ((e.key === "Enter" || e.key === " ") && !box.classList.contains("open")) { e.preventDefault(); setOpen(true); } };
+  close.onclick = function () { setOpen(false); };
+  if (opened) { var m0 = lsGet(K_BOOK) || {}; m0[ev.id] = Date.now(); lsSet(K_BOOK, m0); }
+  sec.appendChild(box); sec.appendChild(close);
+  var lg = el("div", "bklegend");
+  [["Mosca secca", "catture, vigilia, messaggi", bkDry(BK_PAL.dry[0])], ["Streamer", "sorpassi, duelli, cambio coppie", bkStreamer(BK_PAL.str[0])], ["Ninfa", "biscotti della fortuna", bkNymph(BK_PAL.nym[0])]].forEach(function (x) {
+    var s = el("span"); s.innerHTML = x[2]; s.appendChild(el("b", "", x[0])); s.appendChild(document.createTextNode(" · " + x[1])); lg.appendChild(s);
+  });
+  sec.appendChild(lg);
+  return sec;
+}
+// scheda di una singola esca (sale dal basso)
+function bookSheet(it, d) {
+  var K = BK_KIND[it.k], old = document.querySelector(".bksheet"); if (old) old.remove();
+  var sh = el("div", "bksheet"), cd = el("div", "bkcard");
+  sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true");
+  var hd = el("div", "bkhd"), ic = el("div", "bkic"); ic.innerHTML = it.svg; hd.appendChild(ic);
+  var tx = el("div");
+  tx.appendChild(el("div", "bkkind", K.lbl + " · " + K.what));
+  var h = el("h3", "", it.title || K.what); h.id = "bkst"; sh.setAttribute("aria-labelledby", "bkst"); tx.appendChild(h);
+  tx.appendChild(el("div", "bkwhen", bkDayLbl(d) + " alle " + bkHm(it.at) + (it.toWho ? " · solo per " + it.toWho : "")));
+  hd.appendChild(tx); cd.appendChild(hd);
+  cd.appendChild(el("p", "", it.empty ? "Biscotto vuoto: il destino quel giorno non aveva niente da dire." : it.body));
+  if (it.tag) cd.appendChild(el("span", "bktag" + (it.pm > 0 ? " plus" : it.pm < 0 ? " minus" : ""), it.tag));
+  var b = el("button", "btn main", "Rimetti nella scatola"); b.type = "button";
+  function hide() { document.removeEventListener("keydown", esc); sh.remove(); }
+  function esc(e) { if (e.key === "Escape") hide(); }
+  b.onclick = hide; sh.onclick = function (e) { if (e.target === sh) hide(); };
+  document.addEventListener("keydown", esc);
+  cd.appendChild(b); sh.appendChild(cd); document.body.appendChild(sh);
+  setTimeout(function () { sh.classList.add("on"); b.focus(); }, 10);
+}
+
+var APP_VERSION = "3.14.3";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -3195,7 +3445,15 @@ function rulesData() {
       "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso. Sorpassi in classifica: a chi \u00e8 stato superato. Duelli del Guadino di sfida: inizio, ultimi minuti e risultato.",
       "Cambio coppie (\u201cTutti con tutti\u201d), vigilia dell\u2019evento alle 20:00, biscotti della fortuna e avvisi delle penitenze: le manda lo script, anche con l\u2019app chiusa.",
       "Messaggi scritti a mano: gli amministratori possono mandarli ai partecipanti di un evento.",
-      "Le notifiche arrivano solo sui telefoni in cui sono state attivate (riquadro Notifiche nella Home)."
+      "Le notifiche arrivano solo sui telefoni in cui sono state attivate (riquadro Notifiche nella Home).",
+      "Tutte le notifiche di un evento (e tutti i biscotti) restano scritte nel Libro dell\u2019evento."
+    ]],
+    ["\ud83d\udcd6 Libro dell\u2019evento", [
+      "Nella pagina dell\u2019evento, sotto la classifica, c\u2019\u00e8 una scatola di esche: toccandola si apre. Lo vedono tutti.",
+      "Dentro c\u2019\u00e8 un\u2019esca per ogni notifica e ogni biscotto della fortuna dell\u2019evento, divise per giorno e in ordine di orario. Toccando un\u2019esca si legge cosa diceva.",
+      "Mosca secca: catture, vigilia e messaggi degli amministratori. Streamer: sorpassi, duelli e cambio coppie. Ninfa: biscotti della fortuna e avvisi delle penitenze.",
+      "Ci finiscono anche le notifiche personali (sorpassi, vigilia), con scritto a chi erano dirette. I pallini arancioni segnano le esche arrivate dall\u2019ultima volta che hai aperto la scatola.",
+      "Le notifiche si salvano dalla versione 3.14.3 in poi: quelle partite prima non ci sono (i biscotti s\u00ec, tutti). Il libro non cambia i punti: \u00e8 la memoria storica, non il giudice."
     ]],
     ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
       "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare.",
@@ -3352,7 +3610,7 @@ function ckNotify(id, to, title, body, key) {
   to = to.filter(function (n, i) { return n && n !== me && to.indexOf(n) === i; });
   if (!to.length || !syncCfg()) return;
   var q = lsGet(K_NQ) || [];
-  q.push({ id: id, t: Date.now(), who: me, to: to, title: title, body: body, url: "./?ck=" + encodeURIComponent(key) });
+  q.push({ id: id, t: Date.now(), ev: String(key).split(":")[1], who: me, to: to, title: title, body: body, url: "./?ck=" + encodeURIComponent(key) });
   lsSet(K_NQ, q); notifFlush();
 }
 function ckShort(c) { return String(c.text || "").replace(/[.!?\s]+$/, ""); }
