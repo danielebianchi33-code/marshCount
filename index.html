@@ -3043,15 +3043,15 @@ function standings(ev) {
     });
     if (ev.borghese) eventPlayers(ev).forEach(function (n) { var w = walkPts(ev, d, n); if (w) { var r = row(n); r.walk = r2(r.walk + w); } });   // solo individuale
     duelsOf(ev, d).forEach(function (du) {                             // Guadino di sfida: i punti del perdente passano al vincitore
-      var res = duelResult(ev, du); if (!res || !res.over || !res.T) return;
-      var rw = row(res.w), rl = row(res.l);
-      rw.single = r2(rw.single + res.T); rl.single = r2(rl.single - res.T);
-      rw.duel = r2((rw.duel || 0) + res.T); rl.duel = r2((rl.duel || 0) - res.T);
+      var res = duelResult(ev, du); if (!res || !res.over || (!res.T && !res.L)) return;
+      var rw = row(res.w), rl = row(res.l);                            // il vincitore prende T; il perdente perde L (T + l'eventuale malus a 0 pesci)
+      rw.single = r2(rw.single + res.T); rl.single = r2(rl.single - res.L);
+      rw.duel = r2((rw.duel || 0) + res.T); rl.duel = r2((rl.duel || 0) - res.L);
       if (noPair) return;
       var gw = res.w === du.a ? du.ga : du.gb, gl = res.w === du.a ? du.gb : du.ga;
       var fw = teamFactor(ev, d, gw || [res.w], du.t), fl = teamFactor(ev, d, gl || [res.l], du.t);
       (gw || [res.w]).forEach(function (n) { var r = row(n); r.pair = r2(r.pair + res.T * fw); });
-      (gl || [res.l]).forEach(function (n) { var r = row(n); r.pair = r2(r.pair - res.T * fl); });
+      (gl || [res.l]).forEach(function (n) { var r = row(n); r.pair = r2(r.pair - res.L * fl); });
     });
   });
   order.forEach(function (r) { r.total = r2(r.single + r.pair + r.walk); });
@@ -3069,6 +3069,7 @@ function standings(ev) {
 // lo sfidato); alla fine i punti del perdente in quei minuti passano al vincitore, nel singolo e nella squadra.
 // ev.duels[giorno] = [{ id, a: sfidante, b: sfidato, start, t: turno, ga, gb: squadre all'inizio }]
 var DUEL_MIN = 30, DUEL_MS = DUEL_MIN * 60000, DUEL_WARN_MIN = 5;
+var DUEL_ZERO_PEN = 3;                                                // sfidante che chiude il duello a 0 pesci: malus in pi\u00f9
 function duelsOf(ev, d) { return (ev.duels && ev.duels[d]) || []; }
 function duelAll(ev) { var out = []; Object.keys(ev.duels || {}).forEach(function (d) { duelsOf(ev, d).forEach(function (du) { out.push(du); }); }); return out; }
 function duelEnd(du) { return Number(du.start) + DUEL_MS; }
@@ -3083,10 +3084,20 @@ function duelPts(ev, du, who) {                                       // punti d
   Object.keys(ev.catches || {}).forEach(function (d) { (ev.catches[d] || []).forEach(function (c) { if (c.who === who && Number(c.at) >= a && Number(c.at) <= z) tt += c.points; }); });
   return r2(tt);
 }
+function duelFish(ev, du, who) {                                      // quanti pesci registrati nei 30 minuti
+  var a = Number(du.start), z = duelEnd(du), n = 0;
+  Object.keys(ev.catches || {}).forEach(function (d) { (ev.catches[d] || []).forEach(function (c) { if (c.who === who && Number(c.at) >= a && Number(c.at) <= z) n++; }); });
+  return n;
+}
+// T = punti che il vincitore prende al perdente. Se il perdente chiude a 0 pesci: Z = gli si tolgono anche i punti del vincitore,
+// e se il perdente \u00e8 lo sfidante altri DUEL_ZERO_PEN (anche a 0 a 0). Z \u00e8 solo un malus: il vincitore non lo incassa.
+// L = quanto perde in tutto il perdente (e la sua squadra).
 function duelResult(ev, du) {
   if (!du || !du.a || !du.b || !Number(du.start)) return null;
   var pa = duelPts(ev, du, du.a), pb = duelPts(ev, du, du.b), w = pa > pb ? du.a : du.b, l = w === du.a ? du.b : du.a;   // a pari punti vince lo sfidato
-  return { pa: pa, pb: pb, w: w, l: l, T: w === du.a ? pb : pa, over: Date.now() >= duelEnd(du) };
+  var T = w === du.a ? pb : pa, zero = duelFish(ev, du, l) === 0, Z = 0;
+  if (zero) Z = r2(Math.max(0, w === du.a ? pa : pb) + (l === du.a ? DUEL_ZERO_PEN : 0));
+  return { pa: pa, pb: pb, w: w, l: l, T: T, Z: Z, L: r2(T + Z), zero: zero, over: Date.now() >= duelEnd(du) };
 }
 function duelStart(ev, d, cur, me, b) {
   if (!me || me === b || duelUsed(ev, me) || duelBusy(ev, me) || duelBusy(ev, b) || d !== today()) return false;
@@ -3099,7 +3110,7 @@ function duelStart(ev, d, cur, me, b) {
   if (syncCfg()) {                                                    // avviso a tutti i partecipanti
     var to = eventPlayers(ev).filter(function (n) { return n !== me; }), q = lsGet(K_NQ) || [];
     q.push({ id: "duel:" + du.id, t: Date.now(), ev: ev.id, who: me, to: to, title: "\u2694\ufe0f Guadino di sfida!",
-      body: me + " ha sfidato " + b + ": " + DUEL_MIN + " minuti di duello. Chi fa pi\u00f9 punti si prende i pesci dell\u2019altro; a pari punti vince " + b + ".", url: "./" });
+      body: me + " ha sfidato " + b + ": " + DUEL_MIN + " minuti di duello. Chi fa pi\u00f9 punti si prende i pesci dell\u2019altro; a pari punti vince " + b + ". Chi resta a zero pesci perde anche i punti dell\u2019avversario (e " + me + ", se resta a secco, altri " + DUEL_ZERO_PEN + ").", url: "./" });
     lsSet(K_NQ, q); notifFlush();
   }
   return true;
@@ -3131,7 +3142,10 @@ function duelCard(ev, d, du) {
   } else {
     var tie = res.pa === res.pb;
     box.appendChild(el("div", "", "Vince " + res.w + ", " + nf(Math.max(res.pa, res.pb)) + " a " + nf(Math.min(res.pa, res.pb)) + (tie ? " (a pari punti vince lo sfidato)" : "") + "."));
-    box.appendChild(el("p", "note", res.T ? "Passano " + nf(res.T) + " punti da " + res.l + " a " + res.w + ", anche nel punteggio di squadra." : res.l + " non aveva punti da cedere: il duello vale solo per l\u2019onore."));
+    if (res.zero) box.appendChild(el("p", "note", res.l + " ha chiuso il duello a zero pesci: \u2212" + nf(res.L) + " punti, anche nel punteggio di squadra (" +
+      (res.Z - (res.l === du.a ? DUEL_ZERO_PEN : 0) ? "i " + nf(res.Z - (res.l === du.a ? DUEL_ZERO_PEN : 0)) + " punti dei pesci di " + res.w : "nessun pesce di " + res.w + " da scontare") +
+      (res.l === du.a ? " + " + DUEL_ZERO_PEN + " per aver sfidato a vuoto" : "") + "). " + res.w + " non ci guadagna niente: \u00e8 solo la penitenza di chi resta a secco."));
+    else box.appendChild(el("p", "note", res.T ? "Passano " + nf(res.T) + " punti da " + res.l + " a " + res.w + ", anche nel punteggio di squadra." : res.l + " non aveva punti da cedere: il duello vale solo per l\u2019onore."));
   }
   if (isAdmin()) {
     var x = el("button", "x2", "\u2715"); x.type = "button"; x.setAttribute("aria-label", "Annulla il duello");
@@ -3365,7 +3379,7 @@ function bookSheet(it, d) {
   setTimeout(function () { sh.classList.add("on"); b.focus(); }, 10);
 }
 
-var APP_VERSION = "3.14.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.15.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -3425,6 +3439,8 @@ function rulesData() {
       "Nel proprio riquadro, nel giorno dell\u2019evento, c\u2019\u00e8 il pulsante \u201cGuadino di sfida\u201d: si sceglie un avversario (non il proprio compagno di squadra) e parte un duello di " + DUEL_MIN + " minuti.",
       "Durante il duello i pesci valgono come sempre, nel singolo e nella squadra. Alla fine vince chi ha fatto pi\u00f9 punti con i pesci registrati in quei minuti; a pari punti (anche 0 a 0) vince lo sfidato.",
       "Chi perde cede al vincitore i punti fatti nel duello: li perde lui (e la sua squadra) e li prende il vincitore (e la sua squadra).",
+      "Chi chiude il duello a zero pesci, oltre a perdere, si vede togliere i punti dei pesci presi dall\u2019avversario nel duello (anche alla sua squadra). Il vincitore non li incassa: \u00e8 solo un malus.",
+      "Se a restare a zero pesci \u00e8 chi ha lanciato la sfida, paga altri " + DUEL_ZERO_PEN + " punti. Vale anche sullo 0 a 0 (che vince lo sfidato): chi sfida e non prende niente, paga.",
       "Ognuno pu\u00f2 usare il Guadino una sola volta per evento, e si pu\u00f2 essere in un solo duello alla volta. Notifiche: all\u2019inizio a tutti, " + DUEL_WARN_MIN + " minuti prima della fine ai due duellanti, e il risultato a tutti.",
       "Conta l\u2019ora in cui il pesce viene registrato nell\u2019app: chi lo segna dopo la fine del duello, lo segna fuori dal duello. L\u2019ora di una cattura non si pu\u00f2 cambiare dopo, e le catture registrate senza rete tengono la loro ora."
     ]],
@@ -4024,7 +4040,7 @@ function dayPairs(ev, d, pairs) {
           gd.onclick = function () { toggle("duel", function () {
             panel.innerHTML = "";
             var opp = duelOpponents(ev, d, cur, meNow);
-            panel.appendChild(el("div", "note", "Chi sfidi? Per " + DUEL_MIN + " minuti si fa a chi pesca meglio: chi fa pi\u00f9 punti si prende i punti dell\u2019altro (anche per la coppia). A pari punti vince lo sfidato. Si usa una volta sola per evento."));
+            panel.appendChild(el("div", "note", "Chi sfidi? Per " + DUEL_MIN + " minuti si fa a chi pesca meglio: chi fa pi\u00f9 punti si prende i punti dell\u2019altro (anche per la coppia). A pari punti vince lo sfidato. Chi resta a zero pesci perde anche i punti dell\u2019avversario; se \u00e8 lo sfidante, altri " + DUEL_ZERO_PEN + ". Si usa una volta sola per evento."));
             if (!opp.length) panel.appendChild(el("div", "note", "Adesso non c\u2019\u00e8 nessun avversario libero: sono tutti in coppia con te o gi\u00e0 in duello."));
             opp.forEach(function (o) {
               var ob = el("button", "opt", o); ob.type = "button";
