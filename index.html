@@ -299,6 +299,23 @@ select{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);bor
 .awlbl{flex:1;min-width:0;font-weight:700;margin:0}
 .awrow select{flex:none;max-width:46%;padding:8px}
 .awwho{flex:none}
+/* ===== MISSIONI ===== */
+.mis-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.mis-tabs .btn{width:auto;white-space:nowrap;flex:0 0 auto}
+.card.mis-sk,.card.mis-act,.card.mis-judge,.card.mis-prof{margin-bottom:14px}
+.card.mis-prof{margin-top:16px}
+.mis-row{padding:10px 0;border-top:1px solid var(--border)}
+.mis-row:first-of-type{border-top:0}
+.mis-lv{display:inline-block;font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:2px 9px;margin-bottom:4px;background:var(--av);color:var(--text)}
+.mis-lv.lv1{background:#dff1f1;color:#0b6d6f}.mis-lv.lv2{background:#fde9dc;color:#a3461a}.mis-lv.lv3{background:#2b1a3d;color:#f3d9ff}
+.mis-st{font-size:.85rem;font-weight:800;color:var(--muted)}
+.mis-st.ok{color:#1b6a3c}.mis-st.ko{color:#a3381a}
+.mis-row .ckb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.mis-row .ckb .x2{margin-left:auto}
+.mis-act p{margin:6px 0}
+.mis-now{font-weight:700;color:var(--text)}
+.mis-new{margin-bottom:18px}
+.skb{font-size:.78rem;color:var(--teal);font-weight:800;margin-top:3px}
 </style>
 </head>
 <body>
@@ -666,6 +683,7 @@ function render() {
   else if (view.screen === "profile") renderProfile(app);
   else if (view.screen === "event") renderEvent(app);
   else if (view.screen === "rules") renderRules(app);
+  else if (view.screen === "missions") renderMissions(app);
   else renderHome(app);
   app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v " + APP_VERSION));
 }
@@ -716,6 +734,7 @@ function renderHome(app) {
   app.appendChild(fold("eventi", sec));
   app.appendChild(fold("shame", shameBox()));                                      // Wall of shame
   app.appendChild(fold("regole", rulesBox()));                                     // regolamento
+  app.appendChild(fold("missioni", misBox()));                                     // missioni
 
   // pesci
   var fs = el("div", "sec");
@@ -750,7 +769,7 @@ function renderHome(app) {
     tx.appendChild(el("div", "t", name || "Senza nome"));
     var fun = (state.bios[i] && state.bios[i].fun) || "";
     if (fun) tx.appendChild(el("div", "m", "\ud83c\udfad " + fun));
-    tx.appendChild(skMini(state.bios[i]));                                            // scheda tecnica (compatta)
+    tx.appendChild(skMini(state.bios[i], state.names[i]));                                            // scheda tecnica (compatta)
     c.appendChild(tx);
     c.onclick = function () { profEdit = false; go("profile", String(i)); };
     ps.appendChild(c);
@@ -1327,35 +1346,36 @@ var SK_LIST = [
 ];                                                                        // 5\u00b0 campo (facoltativo): nome breve per la scheda compatta della Home
 function skVal(v) { var n = Number(v); return v === undefined || v === null || v === "" || !isFinite(n) ? null : Math.max(0, Math.min(100, Math.round(n))); }
 // scheda completa nella pagina del profilo (sotto foto e descrizione)
-function skCard(bio) {
+function skCard(bio, name) {
   var sk = (bio && bio.skills) || {}, box = el("div", "skc");
   box.appendChild(el("h3", "", "\ud83d\udccb Scheda tecnica"));
   var tec = SK_TEC.filter(function (t) { return t[0] === sk.tec; })[0];
-  var any = !!tec || SK_LIST.some(function (x) { return skVal(sk[x[0]]) !== null; });
+  var any = !!tec || SK_LIST.some(function (x) { return skEff(bio, name, x[0]) !== null; });
   if (!any) { box.appendChild(el("p", "note", "Scheda tecnica in arrivo: la giuria sta ancora deliberando (davanti a un bicchiere).")); return box; }
   if (tec) box.appendChild(el("div", "skt", "Tecnica preferita: " + tec[2] + " " + tec[1]));
   SK_LIST.forEach(function (x) {
-    var v = skVal(sk[x[0]]); if (v === null) return;
-    var r = el("div", "skr");
+    var v = skEff(bio, name, x[0]); if (v === null) return;
+    var r = el("div", "skr"), mb = name ? misPts(name, x[0]) : 0;
     var h = el("div", "skh"); h.appendChild(el("span", "", x[2] + " " + x[1])); h.appendChild(el("span", "", v + "/100")); r.appendChild(h);
     var bar = el("div", "skbar"); bar.setAttribute("role", "meter"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(v)); bar.setAttribute("aria-label", x[1]);
     var fill = el("i"); fill.style.width = v + "%"; bar.appendChild(fill); r.appendChild(bar);
+    if (mb) r.appendChild(el("div", "skb", "\ud83c\udfaf +" + mb + " dalle missioni"));
     r.appendChild(el("div", "skj", x[3][v < 34 ? 0 : v < 67 ? 1 : 2]));
     box.appendChild(r);
   });
   return box;
 }
 // versione compatta nella scheda del pescatore (Home \u00b7 Partecipanti): tecnica + 4 mini barre
-function skMini(bio) {
+function skMini(bio, name) {
   var sk = (bio && bio.skills) || {}, box = el("div", "skm");
   var tec = SK_TEC.filter(function (t) { return t[0] === sk.tec; })[0];
-  var vals = SK_LIST.filter(function (x) { return skVal(sk[x[0]]) !== null; });
+  var vals = SK_LIST.filter(function (x) { return skEff(bio, name, x[0]) !== null; });
   if (!tec && !vals.length) { box.appendChild(el("div", "m", "\ud83d\udccb Scheda tecnica in arrivo: la giuria delibera.")); return box; }
   if (tec) box.appendChild(el("div", "m", "Tecnica preferita: " + tec[2] + " " + tec[1]));
   if (vals.length) {
     var g = el("div", "skg");
     vals.forEach(function (x) {
-      var v = skVal(sk[x[0]]), c = el("div", "skc2");
+      var v = skEff(bio, name, x[0]), c = el("div", "skc2");
       var h = el("div", "skh"); h.appendChild(el("span", "", x[2] + " " + (x[4] || x[1]))); h.appendChild(el("b", "", String(v))); c.appendChild(h);
       var bar = el("div", "skbar"); bar.setAttribute("role", "meter"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(v)); bar.setAttribute("aria-label", x[1]);
       var fill = el("i"); fill.style.width = v + "%"; bar.appendChild(fill); c.appendChild(bar);
@@ -1376,6 +1396,7 @@ function skEditor(bio) {
   sel.onchange = function () { if (sel.value) sk.tec = sel.value; else delete sk.tec; savePart(); };
   box.appendChild(l); box.appendChild(sel);
   box.appendChild(el("label", "f", "Punteggi della giuria (da 0 a 100)"));
+  box.appendChild(el("p", "note", "I punti delle missioni riuscite si aggiungono a questi voti (fino a 100) e restano anche se cambi il voto."));
   SK_LIST.forEach(function (x) {
     var row = el("div", "ske"), v = skVal(sk[x[0]]);
     row.appendChild(el("span", "", x[2] + " " + x[1]));
@@ -1416,7 +1437,8 @@ function renderProfile(app) {
     var d = el("p", "desc", bio.desc || (isAdmin() ? "Nessuna descrizione ancora. Tocca \u201cModifica profilo\u201d per aggiungerla." : "Nessuna descrizione ancora."));
     if (!bio.desc) d.style.color = "var(--muted)";
     app.appendChild(d);
-    app.appendChild(skCard(bio));                                                    // scheda tecnica completa
+    app.appendChild(skCard(bio, state.names[i]));                                    // scheda tecnica completa (voto + missioni)
+    app.appendChild(misProfile(state.names[i]));                                     // missioni riuscite
     app.appendChild(trophyBoard(state.names[i]));                                    // bacheca dei trofei
     var al = el("label", "f"); al.style.display = "flex"; al.style.alignItems = "center"; al.style.gap = "10px"; al.style.marginTop = "18px";
     var ac = el("input"); ac.type = "checkbox"; ac.checked = isAdminName(state.names[i]); ac.disabled = !isAdmin();
@@ -1530,6 +1552,8 @@ function syncBuild() {
     }
   }
   ideas.forEach(function (x) { if (x && x.id) m["idea:" + x.id] = JSON.stringify(x); });
+  MIS.list.forEach(function (x) { if (x && x.id) m["mis:" + x.id] = JSON.stringify(x); });            // missioni aggiunte dagli amministratori
+  Object.keys(MIS.tries).forEach(function (k) { if (MIS.tries[k]) m["mtry:" + k] = JSON.stringify(MIS.tries[k]); });   // tentativi delle missioni
   fish.forEach(function (f) {
     var fr = { id: f.id, name: f.name, special: !!f.special, unit: f.unit || "cm", tiers: f.tiers };
     if (f.dry !== undefined) fr.dry = !!f.dry;       // casella «a secca» (solo se toccata)
@@ -1584,6 +1608,17 @@ function syncPut(r) {
     if (r.d) return;
     state.pids[fx] = (v && v.pid) || ""; state.pidRm[fx] = !state.pids[fx];
     state.bpids[fx] = (v && v.bpid) || ""; state.bpidRm[fx] = !state.bpids[fx];
+    return;
+  }
+  if (t === "mis") {                                   // missione aggiunta da un amministratore: mis:id
+    var mx = MIS.list.findIndex(function (x) { return x.id === p[1]; });
+    if (r.d) { if (mx >= 0) MIS.list.splice(mx, 1); return; }
+    if (mx >= 0) MIS.list[mx] = v; else MIS.list.push(v);
+    return;
+  }
+  if (t === "mtry") {                                  // tentativo di missione: mtry:pescatore:missione
+    var mk = p.slice(1).join(":");
+    if (r.d) delete MIS.tries[mk]; else MIS.tries[mk] = v;
     return;
   }
   if (t === "idea") {
@@ -1655,7 +1690,7 @@ function syncPut(r) {
 }
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
-  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10 };
+  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12 };
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
     return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
@@ -1667,7 +1702,7 @@ function syncApply(meta, recs, detect) {
   recs.forEach(function (r) {
     meta.recs[r.k] = r.d ? { u: r.u, h: "", d: 1, sent: true } : { u: r.u, h: syncHash(cur[r.k] || ""), d: 0, sent: true };
   });
-  if (recs.length) { lsSet(K_EV, events); lsSet(K_FISH, fish); lsSet(K_PART, state); lsSet(K_IDEAS, ideas); }
+  if (recs.length) { lsSet(K_EV, events); lsSet(K_FISH, fish); lsSet(K_PART, state); lsSet(K_IDEAS, ideas); lsSet(K_MIS, MIS); }
   SYNC.applying = false;
   if (recs.length) { try { RK.snap = rankSnapshot(); } catch (e) {} }          // i sorpassi altrui non li notifica questo telefono
   return recs.length;
@@ -1719,7 +1754,7 @@ function syncNow() {
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
   function pending() {
-    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10 };
+    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12 };
     Object.keys(meta.recs).forEach(function (k) {
       var r = meta.recs[k];
       if (!r.sent) out.push(r.d ? { k: k, u: r.u, d: 1 } : { k: k, u: r.u, d: 0, v: cur[k] });
@@ -2589,6 +2624,11 @@ function pushBox() {
 }
 
 // ---------- CONSIGLI PER MIGLIORARE L'APP ----------
+// dati delle missioni (la logica \u00e8 nella sezione MISSIONI): stanno qui con gli altri dati sincronizzati
+var K_MIS = "coppie.missioni.v1";
+var MIS = lsGet(K_MIS) || { list: [], tries: {} };                       // list: missioni aggiunte dagli admin; tries: tentativi
+if (!Array.isArray(MIS.list)) MIS.list = [];
+if (!MIS.tries || typeof MIS.tries !== "object") MIS.tries = {};
 var K_IDEAS = "coppie.consigli.v1";
 var ideas = lsGet(K_IDEAS) || [];
 var IDEAS = { open: false, msg: "", ok: false };
@@ -3615,7 +3655,275 @@ function eventCupsBox(ev) {
   if (!any) sec.appendChild(el("p", "note", "Nessuna coppa assegnata, per ora. I pretendenti lucidano gi\u00e0 la mensola."));
   return sec;
 }
-var APP_VERSION = "3.19.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+// ---------- MISSIONI: 10 per skill (3 semplici, 3 medie, 2 difficili, 2 quasi impossibili), anche fuori dagli eventi ----------
+// Il pescatore accetta una missione (una alla volta), quando l'ha fatta chiede la convalida, un amministratore la convalida o la boccia.
+// Riuscita: i punti si aggiungono alla skill (sopra il voto della giuria, fino a 100) e non si rifà più. Bocciata o abbandonata: si può riprovare.
+// Missioni aggiunte dagli amministratori: record mis:<id>. Tentativi: record mtry:<pescatore>:<missione> (lo script controlla chi può scrivere cosa).
+var MIS_LV = ["Semplice", "Media", "Difficile", "Quasi impossibile"], MIS_PTS = [1, 3, 5, 10];
+var MIS_DB = {
+  ferrata: [
+    [0, "Ferra un pesce davanti a un testimone del gruppo. Anche se poi scappa: qui conta la ferrata, non la foto."],
+    [0, "Allama un pesce nei primi 15 minuti di pesca della giornata."],
+    [0, "Allama un pesce a secca, con la mosca ben visibile e il compagno che guarda."],
+    [1, "Allama tre pesci a mosca secca nella stessa giornata."],
+    [1, "Ferra un pesce a ninfa senza indicatore, a filo, leggendo solo la coda di topo."],
+    [1, "Allama un pesce a streamer e portalo fino al guadino."],
+    [2, "Allama cinque pesci di fila senza slamarne nemmeno uno. Con l’amo senza ardiglione, il merito vale doppio."],
+    [2, "Ferra un temolo su una bollata alla prima passata della mosca."],
+    [3, "Allama dieci pesci in una giornata, tutti a secca."],
+    [3, "Ferra e porta al guadino un pesce tenendo il panino nell’altra mano. Non devi perdere né il pesce né il panino."]
+  ],
+  cappotto: [
+    [0, "Fai cappotto e annuncialo tu al gruppo, prima che se ne accorgano gli altri."],
+    [0, "Fai cappotto e offri comunque il caffè a chi ha preso qualcosa."],
+    [0, "Il giorno del tuo cappotto fatti fare una foto sorridente con la canna in mano."],
+    [1, "Fai cappotto per un’intera giornata senza dare la colpa né al vento, né al sole, né alla luna."],
+    [1, "Scrivi una poesia di quattro versi sul tuo cappotto e recitala al grotto."],
+    [1, "Fai cappotto ma pesca fino all’ultimo minuto utile, senza arrenderti prima."],
+    [2, "Fai cappotto nel giorno in cui tutti gli altri hanno preso almeno un pesce, e congratulati con ognuno di persona."],
+    [2, "Ricevi il Cappotto d’oro e presentati all’aperitivo con un cappotto vero addosso."],
+    [3, "Colleziona tre Cappotti d’oro in tre eventi diversi e tieni un discorso di ringraziamento davanti a tutto il gruppo."],
+    [3, "Fai cappotto con la canna di un altro, la mosca di un altro e il posto migliore del fiume: nessuna scusa possibile."]
+  ],
+  camminata: [
+    [0, "Dal parcheggio al posto di pesca senza chiedere nemmeno una volta “quanto manca?”."],
+    [0, "Cammina almeno 8’000 passi in una giornata di pesca."],
+    [0, "Risali pescando un tratto di torrente di almeno 500 metri."],
+    [1, "Cammina almeno 15’000 passi in una giornata di pesca."],
+    [1, "Raggiungi a piedi un laghetto alpino sopra i 2’000 metri e lanciaci almeno una mosca."],
+    [1, "Vinci la Alessandro Borghese Edition di una giornata."],
+    [2, "Cammina almeno 25’000 passi in un giorno di evento."],
+    [2, "Esplora un tratto di torrente dove il gruppo non ha mai pescato e riporta la mappa (anche disegnata a mano)."],
+    [3, "Pesca in tre valli ticinesi diverse nello stesso giorno."],
+    [3, "Sali a piedi a un lago sopra i 2’500 metri, pescaci e torna, tutto in giornata."]
+  ],
+  aperitivo: [
+    [0, "Organizza l’aperitivo per il gruppo almeno una volta."],
+    [0, "Porta uno stuzzichino fatto in casa e fallo assaggiare a tutti."],
+    [0, "Proponi un brindisi spiritoso al grotto (applausi obbligatori)."],
+    [1, "Porta un formaggio d’alpe ticinese e racconta da quale alpe arriva."],
+    [1, "Fai scoprire al gruppo un Merlot ticinese che nessuno conosceva."],
+    [1, "Prepara l’aperitivo in riva al fiume, con tovaglia a quadri e tutto il resto."],
+    [2, "Organizza una cena completa per il gruppo (polenta e compagnia) dopo una giornata di pesca."],
+    [2, "Convinci il gestore di un grotto a offrire un giro di gazzosa a tutto il gruppo."],
+    [3, "Organizza una grigliata per tutto il gruppo con prodotti tutti ticinesi, dal pane al dolce."],
+    [3, "Fai cantare in coro tutto il grotto, sconosciuti compresi, per il gruppo."]
+  ],
+  nodi: [
+    [0, "Lega un clinch migliorato al primo colpo, davanti a un compagno."],
+    [0, "Prepara il finale per un compagno, dal nodo alla coda di topo fino alla mosca."],
+    [0, "Spiega al gruppo la differenza tra un tippet 5X e un 6X senza guardare il telefono."],
+    [1, "Lega un blood knot a occhi chiusi, con un testimone."],
+    [1, "Costruisci da solo una mosca e pescaci almeno mezz’ora."],
+    [1, "Lega tre nodi diversi (clinch, perfection loop, surgeon) in meno di tre minuti."],
+    [2, "Prendi un pesce con una mosca costruita da te."],
+    [2, "Insegna un nodo a un compagno, finché non lo lega giusto da solo."],
+    [3, "Lega una mosca in riva al fiume, senza morsa, e prendici un pesce lo stesso giorno."],
+    [3, "Lega un nodo al buio, con le mani fredde, al primo tentativo, e prendi un pesce entro un’ora."]
+  ],
+  ittiche: [
+    [0, "Riconosci cinque pesci del catalogo dalla sola foto."],
+    [0, "Spiega al gruppo come si distingue una fario da un’iridea."],
+    [0, "Nomina tre fiumi ticinesi e i pesci che ci vivono."],
+    [1, "Trova un insetto acquatico sotto un sasso, riconoscilo (effimera, tricottero o plecottero) e scegli la mosca che lo imita."],
+    [1, "Racconta senza errori la vita del temolo. Giudica un amministratore."],
+    [1, "Rilascia un pesce a regola d’arte spiegando al compagno come si fa: mani bagnate, poco tempo fuori dall’acqua."],
+    [2, "Prendi tre specie diverse nella stessa giornata."],
+    [2, "Indovina la specie di un pesce dalla sola bollata, prima di prenderlo."],
+    [3, "Prendi cinque specie diverse nello stesso evento."],
+    [3, "Prendi un salmerino alpino in un lago d’alta quota."]
+  ]
+};
+var MISV = { sk: "" };                                                   // filtro della pagina
+function misSave() { lsSet(K_MIS, MIS); scheduleSync(); }
+function misSk(k) { return SK_LIST.filter(function (x) { return x[0] === k; })[0]; }
+// tutte le missioni: quelle della casa (id skill-n) + quelle degli amministratori
+function misAll() {
+  var out = [];
+  SK_LIST.forEach(function (x) { (MIS_DB[x[0]] || []).forEach(function (m, i) { out.push({ id: x[0] + "-" + (i + 1), sk: x[0], lv: m[0], t: m[1] }); }); });
+  MIS.list.forEach(function (m) { if (m && m.id && misSk(m.sk)) out.push({ id: m.id, sk: m.sk, lv: m.lv, t: m.t, custom: 1 }); });
+  return out;
+}
+function misById(id) { return misAll().filter(function (m) { return m.id === id; })[0] || null; }
+function misKey(who, mid) { return who + ":" + mid; }
+function misTry(who, mid) { return MIS.tries[misKey(who, mid)] || null; }
+function misActive(who) { var k = Object.keys(MIS.tries).filter(function (k) { var t = MIS.tries[k]; return t && t.who === who && (t.st === "run" || t.st === "ask"); })[0]; return k ? MIS.tries[k] : null; }
+function misDoneList(who) { return Object.keys(MIS.tries).map(function (k) { return MIS.tries[k]; }).filter(function (t) { return t && t.who === who && t.st === "ok"; }).sort(function (a, b) { return (b.okAt || 0) - (a.okAt || 0); }); }
+function misPts(who, sk) { var n = 0; misDoneList(who).forEach(function (t) { if (t.sk === sk) n += Number(t.pts) || 0; }); return n; }
+// valore della skill: voto della giuria + punti delle missioni, fino a 100 (null se non c'è né l'uno né gli altri)
+function skEff(bio, name, k) {
+  var base = skVal(((bio && bio.skills) || {})[k]), b = name ? misPts(name, k) : 0;
+  if (base === null && !b) return null;
+  return Math.min(100, (base || 0) + b);
+}
+function misMe() { return authGet() ? authGet().who : ""; }
+function misNotify() {                                                 // una o pi\u00f9 notifiche: in coda insieme, poi un solo invio
+  if (!syncCfg()) return; var q = lsGet(K_NQ) || [];
+  for (var i = 0; i < arguments.length; i++) { var e = arguments[i]; if (!e) continue; e.t = Date.now(); e.url = e.url || "./"; q.push(e); }
+  lsSet(K_NQ, q); notifFlush();
+}
+function misLbl(m) { var s = misSk(m.sk); return (s ? s[1] : m.sk) + " · " + MIS_LV[m.lv] + " · +" + MIS_PTS[m.lv]; }
+// azioni del pescatore
+function misAccept(mid) {
+  var me = misMe(), m = misById(mid); if (!me || !m || misActive(me)) return false;
+  var t = misTry(me, mid); if (t && t.st === "ok") return false;
+  MIS.tries[misKey(me, mid)] = { who: me, mid: mid, st: "run", at: Date.now(), n: ((t && t.n) || 0) + 1 };
+  misSave(); return true;
+}
+function misAsk(mid) {
+  var me = misMe(), t = misTry(me, mid), m = misById(mid); if (!t || t.st !== "run" || !m) return false;
+  t.st = "ask"; t.askAt = Date.now(); misSave();
+  var adm = ((authGet() || {}).admins || []).filter(function (n) { return n !== me; });
+  if (adm.length) misNotify({ id: "misask:" + me + ":" + mid + ":" + t.askAt, who: me, to: adm, title: "🎯 Missione da convalidare",
+    body: me + " dice di aver completato: «" + m.t + "» (" + misLbl(m) + "). Ci credete?" });
+  return true;
+}
+function misQuit(mid) { var t = misTry(misMe(), mid); if (!t || (t.st !== "run" && t.st !== "ask")) return false; t.st = "quit"; t.qAt = Date.now(); misSave(); return true; }
+// azione dell'amministratore: convalida o boccia
+function misJudge(who, mid, okk) {
+  var me = misMe(), t = misTry(who, mid), m = misById(mid); if (!isAdmin() || !t || t.st !== "ask" || !m) return false;
+  t.st = okk ? "ok" : "ko"; t.by = me; t.okAt = Date.now();
+  if (okk) { t.sk = m.sk; t.lv = m.lv; t.pts = MIS_PTS[m.lv]; t.t = m.t; }      // copia: i punti restano anche se la missione viene tolta
+  misSave();
+  var s = misSk(m.sk), sn = s ? s[1] : m.sk;
+  if (okk) {
+    var all = (state.names || []).filter(function (n) { return n && n !== who; });
+    misNotify({ id: "misok:" + who + ":" + mid, toWho: who, title: "✅ Missione riuscita!", body: "«" + m.t + "» convalidata da " + me + ": +" + MIS_PTS[m.lv] + " a " + sn + ". La giuria si inchina (un pochino)." },
+      all.length ? { id: "misall:" + who + ":" + mid, who: me, to: all, title: "🎯 " + who + " ha completato una missione",
+        body: "«" + m.t + "» (" + MIS_LV[m.lv].toLowerCase() + ", +" + MIS_PTS[m.lv] + " a " + sn + "). Prendete appunti." } : null);
+  } else misNotify({ id: "misko:" + who + ":" + mid + ":" + t.okAt, toWho: who, title: "❌ Missione bocciata",
+    body: "«" + m.t + "» non convalidata da " + me + ". Niente punti, ma si può riprovare: il fiume concede sempre la rivincita." });
+  return true;
+}
+function misAdd(sk, lv, text) {
+  text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!isAdmin() || !misSk(sk) || !(lv >= 0 && lv <= 3) || !text) return false;
+  MIS.list.push({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), sk: sk, lv: lv, t: text, by: misMe(), at: Date.now() });
+  misSave(); return true;
+}
+function misDel(id) {
+  if (!isAdmin()) return false;
+  var n = MIS.list.length; MIS.list = MIS.list.filter(function (m) { return m.id !== id; });
+  Object.keys(MIS.tries).forEach(function (k) { var t = MIS.tries[k]; if (t && t.mid === id && t.st !== "ok") delete MIS.tries[k]; });   // le riuscite restano (punti compresi)
+  if (MIS.list.length !== n) misSave(); return MIS.list.length !== n;
+}
+// riquadro nella Home
+function misBox() {
+  var sec = el("div", "sec"), me = misMe(), act = me ? misActive(me) : null;
+  sec.appendChild(el("h2", "", "🎯 Missioni"));
+  sec.appendChild(el("p", "note", "Dieci missioni per ogni skill, anche fuori dagli eventi. Le fai quando vuoi, una alla volta; un amministratore le convalida e i punti finiscono nella tua scheda tecnica."));
+  if (act) { var m = misById(act.mid); if (m) sec.appendChild(el("p", "note mis-now", (act.st === "ask" ? "⏳ In attesa di convalida: " : "🎯 La tua missione: ") + m.t)); }
+  var todo = isAdmin() ? Object.keys(MIS.tries).filter(function (k) { return MIS.tries[k].st === "ask"; }).length : 0;
+  var b = el("button", "btn main", "Apri le missioni" + (todo ? " (" + todo + " da convalidare)" : "")); b.onclick = function () { MISV.sk = ""; go("missions"); };
+  sec.appendChild(b);
+  return sec;
+}
+function renderMissions(app) {
+  var me = misMe(), adm = isAdmin(), act = me ? misActive(me) : null;
+  function refresh() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  var back = el("button", "link", "← Home"); back.onclick = function () { go("home"); };
+  app.appendChild(back);
+  app.appendChild(el("h1", "", "🎯 Missioni"));
+  app.appendChild(el("p", "sub", "Accetti, la fai, chiedi la convalida. Se la giuria ci crede, la tua skill sale. Se no, si riprova."));
+  // missione in corso
+  if (act) {
+    var m = misById(act.mid), c = el("div", "card mis-act");
+    c.appendChild(el("div", "t", act.st === "ask" ? "⏳ In attesa di convalida" : "🎯 La tua missione in corso"));
+    if (m) { c.appendChild(el("div", "mis-lv lv" + m.lv, misLbl(m))); c.appendChild(el("p", "", m.t)); }
+    var row = el("div", "ckb");
+    if (act.st === "run") { var ba = el("button", "btn small main", "Fatta! Chiedo la convalida"); ba.type = "button"; ba.onclick = function () { if (misAsk(act.mid)) refresh(); }; row.appendChild(ba); }
+    else c.appendChild(el("p", "note", "Un amministratore deve convalidarla. Nel frattempo, niente altre missioni."));
+    var bq = el("button", "btn small", act.st === "ask" ? "Ritira e abbandona" : "Abbandona"); bq.type = "button";
+    bq.onclick = function () { if (confirm("Abbandonare la missione? Potrai riprovarla più avanti.") && misQuit(act.mid)) refresh(); };
+    row.appendChild(bq); c.appendChild(row); app.appendChild(c);
+  }
+  // da convalidare (amministratori)
+  if (adm) {
+    var asks = Object.keys(MIS.tries).map(function (k) { return MIS.tries[k]; }).filter(function (t) { return t && t.st === "ask"; }).sort(function (a, b) { return (a.askAt || 0) - (b.askAt || 0); });
+    var dv = el("div", "card mis-judge"); dv.appendChild(el("div", "t", "⚖️ Da convalidare (" + asks.length + ")"));
+    if (!asks.length) dv.appendChild(el("p", "note", "Nessuna richiesta. La giuria può tornare all’aperitivo."));
+    asks.forEach(function (t) {
+      var m = misById(t.mid); if (!m) return;
+      var r = el("div", "mis-row");
+      r.appendChild(el("div", "mis-lv lv" + m.lv, t.who + " · " + misLbl(m))); r.appendChild(el("div", "", m.t));
+      var bb = el("div", "ckb"), y = el("button", "btn small main", "✅ Convalida"), n = el("button", "btn small", "❌ Boccia"); y.type = "button"; n.type = "button";
+      y.disabled = t.who === me; n.disabled = t.who === me;
+      y.onclick = function () { if (misJudge(t.who, t.mid, true)) refresh(); };
+      n.onclick = function () { if (confirm("Bocciare la missione di " + t.who + "? Potrà riprovarla.") && misJudge(t.who, t.mid, false)) refresh(); };
+      bb.appendChild(y); bb.appendChild(n); r.appendChild(bb);
+      if (t.who === me) r.appendChild(el("p", "note", "È tua: la deve convalidare un altro amministratore."));
+      dv.appendChild(r);
+    });
+    app.appendChild(dv);
+  }
+  // filtro per skill
+  var tabs = el("div", "seg mis-tabs");
+  [["", "Tutte", ""]].concat(SK_LIST).forEach(function (x) {
+    var b = el("button", "btn small" + (MISV.sk === x[0] ? " on" : ""), (x[2] ? x[2] + " " : "") + (x[4] || x[1])); b.type = "button";
+    b.onclick = function () { MISV.sk = x[0]; refresh(); };
+    tabs.appendChild(b);
+  });
+  app.appendChild(tabs);
+  SK_LIST.forEach(function (x) {
+    if (MISV.sk && MISV.sk !== x[0]) return;
+    var sec = el("div", "card mis-sk"); sec.appendChild(el("div", "t", x[2] + " " + x[1]));
+    misAll().filter(function (m) { return m.sk === x[0]; }).sort(function (a, b) { return a.lv - b.lv; }).forEach(function (m) {
+      var r = el("div", "mis-row"), t = me ? misTry(me, m.id) : null;
+      r.appendChild(el("div", "mis-lv lv" + m.lv, MIS_LV[m.lv] + " · +" + MIS_PTS[m.lv] + (m.custom ? " · aggiunta dalla giuria" : "")));
+      r.appendChild(el("div", "", m.t));
+      var winners = Object.keys(MIS.tries).map(function (k) { return MIS.tries[k]; }).filter(function (z) { return z && z.mid === m.id && z.st === "ok"; }).map(function (z) { return z.who; });
+      if (winners.length) r.appendChild(el("div", "note", "🏅 Riuscita da: " + winners.join(", ")));
+      var bb = el("div", "ckb");
+      if (t && t.st === "ok") bb.appendChild(el("span", "mis-st ok", "✅ Riuscita"));
+      else if (t && (t.st === "run" || t.st === "ask")) bb.appendChild(el("span", "mis-st", t.st === "ask" ? "⏳ In attesa di convalida" : "🎯 In corso"));
+      else if (me) {
+        if (t && t.st === "ko") bb.appendChild(el("span", "mis-st ko", "Bocciata: riprova"));
+        var ba = el("button", "btn small", "Accetto la missione"); ba.type = "button"; ba.disabled = !!act;
+        ba.onclick = function () { if (misAccept(m.id)) refresh(); };
+        bb.appendChild(ba);
+      }
+      if (adm && m.custom) {
+        var x2 = el("button", "x2", "✕"); x2.type = "button"; x2.setAttribute("aria-label", "Togli la missione");
+        x2.onclick = function () { if (confirm("Togliere questa missione? Chi l’ha già completata tiene i punti.") && misDel(m.id)) refresh(); };
+        bb.appendChild(x2);
+      }
+      if (bb.childNodes.length) r.appendChild(bb);
+      sec.appendChild(r);
+    });
+    app.appendChild(sec);
+  });
+  if (act && me) app.appendChild(el("p", "note", "Hai già una missione in corso: finiscila (o abbandonala) prima di accettarne un’altra."));
+  // nuova missione (amministratori)
+  if (adm) {
+    var d = el("details", "mis-new"); d.appendChild(el("summary", "", "➕ Aggiungi una missione"));
+    var ls = el("label", "f", "Skill"); ls.htmlFor = "missk"; var ss = el("select"); ss.id = "missk";
+    SK_LIST.forEach(function (x) { var o = el("option", "", x[2] + " " + x[1]); o.value = x[0]; ss.appendChild(o); });
+    if (MISV.sk) ss.value = MISV.sk;
+    var ll = el("label", "f", "Livello e punteggio"); ll.htmlFor = "mislv"; var sl = el("select"); sl.id = "mislv";
+    MIS_LV.forEach(function (n, i) { var o = el("option", "", n + " (+" + MIS_PTS[i] + ")"); o.value = String(i); sl.appendChild(o); });
+    var lt = el("label", "f", "Descrizione"); lt.htmlFor = "mistx"; var tx = el("textarea", "bio"); tx.id = "mistx"; tx.maxLength = 300; tx.placeholder = "Es. Prendi un pesce con una mosca che hai chiamato come tua suocera.";
+    var er = el("div", "err"); er.setAttribute("role", "alert");
+    var ok = el("button", "btn main", "Aggiungi la missione"); ok.type = "button"; ok.style.marginTop = "10px";
+    ok.onclick = function () { if (!tx.value.trim()) { er.textContent = "Scrivi la descrizione della missione."; return; } if (misAdd(ss.value, Number(sl.value), tx.value)) { MISV.sk = ss.value; refresh(); } };
+    [ls, ss, ll, sl, lt, tx, ok, er].forEach(function (x) { d.appendChild(x); });
+    app.appendChild(d);
+  }
+}
+// nel profilo: missioni riuscite
+function misProfile(name) {
+  var sec = el("div", "card mis-prof"), list = misDoneList(name);
+  sec.appendChild(el("div", "t", "🎯 Missioni riuscite (" + list.length + ")"));
+  if (!list.length) { sec.appendChild(el("p", "note", "Ancora nessuna. Le missioni aspettano: il divano, a quanto pare, no.")); return sec; }
+  list.forEach(function (t) {
+    var s = misSk(t.sk), r = el("div", "mis-row");
+    r.appendChild(el("div", "mis-lv lv" + (t.lv || 0), (s ? s[2] + " " + s[1] : t.sk) + " · +" + (t.pts || 0)));
+    r.appendChild(el("div", "", t.t || ""));
+    sec.appendChild(r);
+  });
+  return sec;
+}
+
+var APP_VERSION = "3.20.4";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -3698,6 +4006,13 @@ function rulesData() {
       "Coppe dell\u2019evento: una per ogni specie pescata durante l\u2019evento (non giornaliera), per esempio \u201cTrota Fario dell\u2019evento\u201d. La assegnano gli amministratori, scegliendo tra chi ha preso quella specie, dalla pagina dell\u2019evento. Anche queste finiscono in bacheca.",
       "I trofei non danno punti in classifica: solo gloria, e prese in giro per l\u2019eternit\u00e0."
     ]],
+    ["\ud83c\udfaf Missioni", [
+      "Ci sono " + SK_LIST.length * 10 + " missioni, 10 per ogni skill della scheda tecnica, anche fuori dagli eventi. Livelli: " + MIS_LV.map(function (n, i) { return n.toLowerCase() + " +" + MIS_PTS[i]; }).join(", ") + ".",
+      "Si accetta una missione alla volta (\u201cAccetto la missione\u201d). Quando \u00e8 fatta si chiede la convalida: un amministratore la convalida o la boccia. Nessuno pu\u00f2 convalidarsi una missione da solo.",
+      "Riuscita: i punti si aggiungono alla skill, sopra il voto della giuria, fino a 100, e la missione non si rif\u00e0 pi\u00f9. Bocciata o abbandonata: si pu\u00f2 riprovare.",
+      "Notifiche: agli amministratori quando c\u2019\u00e8 da convalidare, al pescatore l\u2019esito, a tutti quando una missione riesce. Gli amministratori possono aggiungere nuove missioni scegliendo skill, livello e descrizione.",
+      "Le missioni non danno punti in classifica: fanno salire la scheda tecnica (e l\u2019ego)."
+    ]],
     ["\ud83d\udccb Scheda tecnica", [
       "Ogni pescatore ha la sua scheda: tecnica preferita (secca, ninfa, streamer, cane, spinning) e " + SK_LIST.length + " voti da 0 a 100 (" + SK_LIST.map(function (x) { return x[1].toLowerCase(); }).join(", ") + ").",
       "I voti li d\u00e0 la giuria, cio\u00e8 gli amministratori. Non contano in classifica: contano per l\u2019onore."
@@ -3717,8 +4032,8 @@ function rulesData() {
       "Le notifiche si salvano dalla versione 3.14.3 in poi: quelle partite prima non ci sono (i biscotti s\u00ec, tutti). Il libro non cambia i punti: \u00e8 la memoria storica, non il giudice."
     ]],
     ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
-      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare.",
-      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, i consigli.",
+      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, convalida e aggiunta delle missioni, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare.",
+      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, le proprie missioni, i consigli.",
       "Gli amministratori possono anche annullare un duello."
     ]]
   ];
