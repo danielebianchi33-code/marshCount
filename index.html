@@ -2902,9 +2902,21 @@ function ideasSave() { lsSet(K_IDEAS, ideas); scheduleSync(); }
 function ideasAdd(text) {
   text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 500);
   if (!text) return false;
-  ideas.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: text, t: Date.now(), done: 0, doneAt: 0 });
+  var me = authGet();
+  ideas.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), text: text, t: Date.now(), done: 0, doneAt: 0, who: me ? me.who : "" });   // firmato con il nome del login
   ideasSave();
   return true;
+}
+// «È mia!»: chi è collegato firma un consiglio vecchio senza nome; un amministratore può togliere il nome (torna anonimo)
+function ideasClaim(id) {
+  var x = ideas.filter(function (i) { return i.id === id; })[0], me = authGet();
+  if (!x || x.who || !me) return false;
+  x.who = me.who; ideasSave(); return true;
+}
+function ideasUnclaim(id) {
+  var x = ideas.filter(function (i) { return i.id === id; })[0];
+  if (!x || !x.who || !isAdmin()) return false;
+  x.who = ""; ideasSave(); return true;
 }
 function ideasToggle(id) {
   var x = ideas.filter(function (i) { return i.id === id; })[0];
@@ -2999,7 +3011,7 @@ function ideasBox() {
   det.addEventListener("toggle", function () { IDEAS.open = det.open; });
   var openN = ideas.filter(function (x) { return !x.done; }).length;
   det.appendChild(el("summary", "", "\ud83d\udca1 Consigli per migliorare l\u2019app" + (openN ? " (" + openN + ")" : "")));
-  det.appendChild(el("p", "note", "Qualcosa che non ti torna o che vorresti? Scrivilo qui: lo vedono tutti, anonimo, e chi lo sistema lo spunta."));
+  det.appendChild(el("p", "note", "Qualcosa che non ti torna o che vorresti? Scrivilo qui: lo vedono tutti, con il tuo nome, e chi lo sistema lo spunta."));
   if (!syncCfg()) det.appendChild(el("p", "note", "Attenzione: senza il collegamento al foglio (riquadro Sincronizzazione) il consiglio resta solo su questo telefono."));
   var ta = el("textarea", "bio"); ta.id = "ideatxt"; ta.maxLength = 500; ta.style.minHeight = "90px";
   ta.setAttribute("aria-label", "Il tuo consiglio"); ta.placeholder = "Cosa cambieresti? Dillo senza girarci intorno\u2026";
@@ -3021,13 +3033,32 @@ function ideasBox() {
     if (!sorted.length) { list.appendChild(el("p", "note", "Nessun consiglio. Tutto perfetto? Ne dubitiamo.")); return; }
     sorted.forEach(function (x) {
       var c = el("div", "card");
+      var hd = el("div", "idwho"); hd.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:6px";   // chi l'ha proposto
+      var av = x.who ? avatar(x.who) : el("div", "av", "?"); av.style.cssText = "width:26px;height:26px;font-size:13px;flex:none";
+      hd.appendChild(av); hd.appendChild(el("b", "", x.who || "Autore misterioso")); c.appendChild(hd);
       var tx = el("div", "", x.text); tx.style.whiteSpace = "pre-wrap"; tx.style.wordBreak = "break-word";
       if (x.done) { tx.style.textDecoration = "line-through"; tx.style.color = "var(--muted)"; }
       c.appendChild(tx);
-      c.appendChild(el("div", "note", (x.done ? "\u2705 Completato il " + ideasDate(x.doneAt || x.t) + " \u00b7 " : "") + "Proposto il " + ideasDate(x.t)));
+      c.appendChild(el("div", "note", (x.done ? "\u2705 Completato il " + ideasDate(x.doneAt || x.t) + " \u00b7 " : "") + (x.who ? "Proposto da " + x.who + " il " + ideasDate(x.t) : "Proposto il " + ideasDate(x.t) + ", prima che i consigli avessero un nome")));
       var b = el("button", "btn small", x.done ? "Riapri" : "Segna come completato"); b.type = "button";
       b.onclick = function () { ideasToggle(x.id); IDEAS.open = true; draw(); };
       c.appendChild(b);
+      if (!x.who && authGet()) {
+        var mb = el("button", "btn small main", "\u00c8 mia!"); mb.type = "button"; mb.style.marginLeft = "8px"; mb.style.width = "auto";
+        mb.onclick = function () {
+          if (!confirm("Confermi che l\u2019hai scritto tu? Il tuo nome rester\u00e0 sul consiglio e solo un amministratore potr\u00e0 toglierlo.")) return;
+          ideasClaim(x.id); IDEAS.open = true; draw();
+        };
+        c.appendChild(mb);
+      }
+      if (x.who && isAdmin()) {
+        var ub = el("button", "btn small", "Togli il nome"); ub.type = "button"; ub.style.marginLeft = "8px";
+        ub.onclick = function () {
+          if (!confirm("Togliere il nome di " + x.who + " da questo consiglio? Torner\u00e0 anonimo e si potr\u00e0 rivendicare di nuovo.")) return;
+          ideasUnclaim(x.id); IDEAS.open = true; draw();
+        };
+        c.appendChild(ub);
+      }
       if (isAdmin()) {
         var db = el("button", "btn small danger", "Elimina"); db.type = "button"; db.style.marginLeft = "8px";
         db.setAttribute("aria-label", "Elimina il consiglio");
@@ -4670,7 +4701,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.27.9";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.28.9";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -4789,8 +4820,8 @@ function rulesData() {
       "Le notifiche si salvano dalla versione 3.14.3 in poi: quelle partite prima non ci sono (i biscotti s\u00ec, tutti). Il libro non cambia i punti: \u00e8 la memoria storica, non il giudice."
     ]],
     ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
-      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, apertura della cerimonia di chiusura, convalida e aggiunta delle missioni, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare.",
-      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, le proprie missioni, i consigli.",
+      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, apertura della cerimonia di chiusura, convalida e aggiunta delle missioni, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare e nomi da togliere dai consigli.",
+      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, le proprie missioni, i consigli (firmati con il proprio nome; quelli vecchi senza nome si possono rivendicare con \u00ab\u00c8 mia!\u00bb).",
       "Gli amministratori possono anche annullare un duello."
     ]]
   ];
