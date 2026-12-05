@@ -1,6 +1,6 @@
 // MarshCount - service worker: tiene l'app disponibile senza connessione e mostra le notifiche push.
 // Se pubblichi una nuova versione dei file, cambia il numero qui sotto.
-const CACHE = "marshcount-v61";
+const CACHE = "marshcount-v67";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -48,7 +48,11 @@ self.addEventListener("push", (e) => {
   };
   // biscotto con penitenza: pulsanti Accetta / Rifiuta (Android; su iPhone le app web non li mostrano e si risponde nell'app)
   if (d.act === "1" && d.ck) { opt.actions = [{ action: "accept", title: "Accetta" }, { action: "refuse", title: "Rifiuta" }]; opt.requireInteraction = true; }
-  e.waitUntil(self.registration.showNotification(d.title || "MarshCount", opt));
+  // app aperta sullo schermo: le diciamo di suonare il mulinello (le notifiche web non possono avere un suono loro)
+  const reel = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    list.forEach((c) => { if (c.visibilityState === "visible") c.postMessage({ type: "reel" }); });
+  }).catch(() => {});
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || "MarshCount", opt), reel]));
 });
 
 self.addEventListener("notificationclick", (e) => {
