@@ -840,7 +840,7 @@ function namesOk() {
 }
 
 // ---------- navigazione ----------
-function go(screen, id) { view = { screen: screen, id: id || null }; msgText = ""; SYNC.keepOpen = false; render(); window.scrollTo(0, 0); }
+function go(screen, id) { if (screen === "home" && view.screen !== "home" && window.LEGG) LEGG_I = leggPick(); view = { screen: screen, id: id || null }; msgText = ""; SYNC.keepOpen = false; render(); window.scrollTo(0, 0); }
 function render() {
   var app = $("app"); app.innerHTML = "";
   if (CKP) ckTry();                                                     // aperto da una notifica di un biscotto
@@ -890,13 +890,90 @@ function fold(key, sec) {
   d.addEventListener("toggle", function () { var m = lsGet(K_FOLD) || {}; m[key] = d.open; lsSet(K_FOLD, m); });
   return d;
 }
+// ---------- FRASE LEGGENDARIA SOTTO IL BANNER: una a caso all'apertura, al rientro nell'app e a ogni ritorno in Home (mai la stessa due volte di fila) ----------
+var LEGG = [
+  "Qui nascono le leggende. E i cappotti.",
+  "Ogni evento è una saga: coppie sorteggiate, trote sfidate, scuse già pronte.",
+  "Le cronache del fiume si scrivono qui. Gli errori pure, ma in piccolo.",
+  "In un mondo dove le trote non abboccano… solo sei uomini osano lanciare.",
+  "Sei pescatori. Un fiume. Nessuna pietà (per le mosche perse).",
+  "Dalla Verzasca alla Maggia: la leggenda si pesca, si racconta e si brinda al grotto.",
+  "Pess, grapin e capott: la leggenda comincia con un lancio e finisce con una grappa.",
+  "Le trote tremano. I pescatori anche, ma per il freddo.",
+  "Qui si scrive la storia. Quella vera la raccontano le trote.",
+  "Ogni leggenda ha un inizio. La vostra, di solito, un cappotto.",
+  "Questo evento sarà leggen… aspetta… dario! Leggendario!",
+  "Waders up! Un vero pescatore non esce mai senza.",
+  "Sfida accettata. Le trote non sanno cosa le aspetta.",
+  "Storia vera: una volta una trota ha abboccato da sola. Per pietà.",
+  "Codice del Pescatore, articolo 1: mai rubare il posto a un amico. Articolo 2: mai ammettere di averlo fatto.",
+  "Il Playbook del pescatore. Mossa 1: lancia. Mossa 2: aspetta. Mossa 3: racconta che era enorme.",
+  "Ogni volta che qualcuno dice «ultimo lancio», nasce un nuovo cappotto.",
+  "Quando sei triste, smetti di essere triste e vai a pescare. Storia vera.",
+  "Non è un hobby. È uno stile di vita. Con i waders.",
+  "Ci sono due tipi di pescatori: quelli leggendari e quelli che lo diventano. Dopo l’aperitivo.",
+  "Leggen… tieni ferma la canna… dario!",
+  "Un uomo senza waders è come una trota senza fiume: fuori posto.",
+  "Codice del Pescatore, articolo 7: il pesce più grande è sempre quello scappato.",
+  "Regola d’oro: il cappotto non esiste se nessuno lo fotografa.",
+  "Sfida accettata. Il fiume ha appena fatto un passo indietro.",
+  "Quando l’alba tocca la Verzasca, sei eroi impugnano le canne. Il resto è leggenda.",
+  "Racconteranno di voi nei grotti, per generazioni. Soprattutto delle cadute in acqua.",
+  "Gli dèi del fiume osservano. E prendono appunti.",
+  "Da qui partono le spedizioni che i libri di pesca non hanno il coraggio di raccontare.",
+  "Ogni lancio un’epopea, ogni ferrata un poema, ogni cappotto una tragedia greca.",
+  "I menestrelli delle valli canteranno le vostre gesta. Stonati, ma con passione.",
+  "Le trote si tramandano i vostri nomi come le favole dei mostri.",
+  "Il fiume scorre, le leggende restano. I panini no: finiscono subito.",
+  "Prima delle trote, prima del grotto, prima della grappa: c’era il sorteggio.",
+  "Sei cavalieri, una coda di topo ciascuno e un solo destino: il carniere. O il cappotto.",
+  "Quando la nebbia si alza sul Ticino, gli eroi sono già in acqua.",
+  "Nei secoli dei secoli si parlerà di questa uscita. O almeno fino a giovedì.",
+  "La leggenda dice che chi pesca qui non torna mai a mani vuote. La leggenda mente, ma ci crediamo.",
+  "Hanno sfidato la corrente, il vento e il compagno di coppia. Sono tornati per raccontarlo.",
+  "Sulle pietre del fiume restano incise le gesta dei più grandi. E qualche mosca.",
+  "Ogni valle ticinese ha il suo eroe. Questa app li ha tutti e sei.",
+  "Una volta ogni tanto il fiume concede la gloria. Oggi potrebbe essere la volta buona.",
+  "Il destino si sorteggia qui. Il resto lo decidono le trote.",
+  "Monti, laghi e torrenti tremano: Pess, Grapin e Capott sono tornati.",
+  "Scritto nelle stelle, confermato dal sorteggio, smentito dal fiume.",
+  "Dalla Leventina al Ceresio, nessun pesce è al sicuro. In teoria.",
+  "Il Merlot è al fresco, le mosche sono pronte: che la leggenda abbia inizio.",
+  "Ogni leggenda finisce al grotto. La nostra, spesso, ci comincia pure.",
+  "Polenta, brasato, grappa e trote: l’ordine dipende dalla giornata.",
+  "Le leggende non si sorteggiano. Le coppie sì: partiamo da lì.",
+  "Più leggendario di un temolo a secca alla prima passata. Quasi.",
+  "Ogni evento è un capolavoro. Alcuni sono capolavori del cappotto.",
+  "Un giorno racconteremo tutto ai nipoti. Tranne le misure vere.",
+  "Il fiume non dimentica. Per fortuna il gruppo sì, dopo la seconda grappa.",
+  "Qui gli eroi si vestono di neoprene e profumano di salame.",
+  "Prepara le mosche, carica il thermos, avvisa la famiglia: si va a fare la storia.",
+  "Le trote del Ticino hanno un incubo ricorrente. Ha sei facce.",
+  "La gloria aspetta. Il grotto pure, ma chiude alle dieci.",
+  "Il sorteggio è sacro, il cappotto è umano, la grappa è divina.",
+  "Questa non è una semplice app. È il registro ufficiale delle leggende (e delle scuse)."
+];
+var K_LEGG = "coppie.leggenda.v1";
+function leggPick() {
+  var last = lsGet(K_LEGG), i = Math.floor(Math.random() * LEGG.length);
+  if (LEGG.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (LEGG.length - 1))) % LEGG.length;
+  lsSet(K_LEGG, i); return i;
+}
+var LEGG_I = leggPick();
+// rientro nell'app dal sottofondo: nuova frase (se la Home è a schermo la aggiorno al volo, senza ridisegnare)
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) return;
+  LEGG_I = leggPick();
+  var p = document.querySelector("p.sub.legg"); if (p) p.textContent = LEGG[LEGG_I];
+});
+
 function renderHome(app) {
   app.appendChild(banner());
-  app.appendChild(el("p", "sub", "Crea un evento e sorteggia le coppie giorno per giorno."));
+  app.appendChild(el("p", "sub legg", LEGG[LEGG_I]));                       // frase leggendaria (cambia all'apertura, al rientro e a ogni ritorno in Home)
   var nb = el("button", "btn main", "+ Nuovo evento"); nb.onclick = function () { go("new"); };
 
   var sec = el("div", "sec");
-  sec.appendChild(el("h2", "", "Eventi"));
+  sec.appendChild(el("h2", "", "📅 Eventi"));
   if (isAdmin()) { nb.style.marginBottom = "10px"; sec.appendChild(nb); }      // il pulsante sta all'inizio della sezione
   if (!events.length) sec.appendChild(el("p", "note", "Ancora nessun evento."));
   events.slice().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).forEach(function (ev) {
@@ -914,7 +991,7 @@ function renderHome(app) {
 
   // pesci
   var fs = el("div", "sec");
-  fs.appendChild(el("h2", "", "Pesci e punteggi"));
+  fs.appendChild(el("h2", "", "\ud83d\udc1f Pesci e punteggi"));
   var nf2 = el("button", "btn main", "+ Aggiungi pesce"); nf2.style.marginBottom = "10px";
   nf2.onclick = function () { openFish(null); };
   if (isAdmin()) fs.appendChild(nf2);                                            // il pulsante sta all'inizio della sezione
@@ -936,7 +1013,7 @@ function renderHome(app) {
 
   // partecipanti
   var ps = el("div", "sec");
-  ps.appendChild(el("h2", "", "Partecipanti"));
+  ps.appendChild(el("h2", "", "\ud83d\udc65 Partecipanti"));
   ps.appendChild(el("p", "note", "Tocca un partecipante per aprire il suo profilo."));
   state.names.forEach(function (name, i) {
     var c = el("div", "card tap rrow");
@@ -956,7 +1033,7 @@ function renderHome(app) {
   app.appendChild(fold("musica", musicBox()));
 
   // backup
-  app.appendChild(backupBox("Backup completo (tutti i dati)",
+  app.appendChild(backupBox("\ud83d\udcbe Backup completo (tutti i dati)",
     "Include partecipanti e foto, eventi, coppie, catalogo pesci e pesci scelti per ogni evento. Importare sostituisce i dati attuali.",
     exportAll, "coppie-backup.json", isAdmin() ? importAll : null));
   app.appendChild(syncBox());
@@ -1119,7 +1196,7 @@ function renderEvent(app) {
   }
   var st0 = standings(ev);
   var rc = el("div", "card tap");
-  rc.appendChild(el("div", "t", "Classifica"));
+  rc.appendChild(el("div", "t", "\ud83d\udcca Classifica"));
   st0.rows.slice(0, 3).forEach(function (r) {
     var ln = el("div", "rk");
     ln.appendChild(el("span", "", medal(r) + r.name));
@@ -1136,7 +1213,7 @@ function renderEvent(app) {
   if (!ev.players && adm) ev.players = eventPlayers(ev);
   var dp = el("details"); dp.style.marginTop = "0"; dp.style.marginBottom = "18px";
   var sp = el("summary", "", ""); dp.appendChild(sp);
-  function updSp() { var n = eventPlayers(ev).length; sp.textContent = "Partecipanti dell\u2019evento (" + n + ")" + (n < 2 ? " \u2013 ne servono almeno 2" : ""); }
+  function updSp() { var n = eventPlayers(ev).length; sp.textContent = "\ud83d\udc65 Partecipanti dell\u2019evento (" + n + ")" + (n < 2 ? " \u2013 ne servono almeno 2" : ""); }
   updSp();
   dp.appendChild(el("p", "note", "Scegli chi partecipa (almeno 2). Con 2 o 3 partecipanti ognuno pesca da solo, senza sorteggio né punteggio di coppia; con 4 o 6 si formano coppie; con 5 puoi scegliere 2 contro 2 contro 1 oppure 3 contro 2. Le coppie già generate non cambiano."));
   var mb = el("div"); mb.appendChild(el("label", "f", "Formato con 5 partecipanti"));
@@ -1152,14 +1229,14 @@ function renderEvent(app) {
   if (adm) ev.fish = ev.fish.filter(function (id) { return fish.some(function (f) { return f.id === id; }); });
   var dt = el("details"); dt.style.marginTop = "0"; dt.style.marginBottom = "18px";
   var sm = el("summary", "", ""); dt.appendChild(sm);
-  function updSm() { sm.textContent = "Pesci dell\u2019evento (" + ev.fish.length + ")"; }
+  function updSm() { sm.textContent = "\ud83d\udc1f Pesci dell\u2019evento (" + ev.fish.length + ")"; }
   updSm(); dt.open = ev.fish.length === 0;
   dt.appendChild(el("p", "note", "Scegli dal catalogo i pesci che si potranno pescare in questo evento."));
   dt.appendChild(fishPicker(ev.fish, function () { saveEvents(); updSm(); }, true));
   if (adm) app.appendChild(dt);
   if (adm && awTurns(eventPlayers(ev).length)) {
     var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px";
-    da.appendChild(el("summary", "", "Turni e orari" + (ev.allWith ? " \u00b7 tutti con tutti" : "")));
+    da.appendChild(el("summary", "", "\u23f0 Turni e orari" + (ev.allWith ? " \u00b7 tutti con tutti" : "")));
     da.appendChild(el("p", "note", "Si pu\u00f2 cambiare in ogni momento: i turni gi\u00e0 sorteggiati restano come sono, cambia solo come si procede da qui in avanti."));
     da.appendChild(awEditor(ev, function () { return all; }, function () { return eventPlayers(ev).length; },
       function () { saveEvents(); var y = window.scrollY; render(); window.scrollTo(0, y); var x = document.querySelector("details.awd"); if (x) x.open = true; }));
@@ -1428,7 +1505,7 @@ function renderFish(app) {
   var ulb = el("label", "f", "Le taglie si misurano in"); app.appendChild(ulb);
   app.appendChild(seg(["Centimetri (cm)", "Chilogrammi (kg)"], draft.unit === "kg" ? 1 : 0, function (i) { draft.unit = i === 1 ? "kg" : "cm"; drawTiers(); }));
   var sec = el("div", "sec");
-  sec.appendChild(el("h2", "", "Taglie e punteggi"));
+  sec.appendChild(el("h2", "", "\ud83d\udccf Taglie e punteggi"));
   sec.appendChild(el("p", "note", "Ogni soglia include la misura indicata: \u201cfino a 20\u201d vale anche per una misura di 20 esatti. L\u2019ultima riga vale per tutte le misure oltre l\u2019ultima soglia."));
   var box = el("div"); sec.appendChild(box);
   var lastLbl;
@@ -1903,7 +1980,7 @@ function syncRefreshUI(applied) {
   if (applied) SYNC.renderPending = true;
   if (!SYNC.renderPending) return;
   var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  var busy = typing || document.querySelector(".panel:not([hidden])") || view.screen === "new" || view.screen === "fish" || (view.screen === "profile" && profEdit);
+  var busy = typing || document.querySelector(".panel:not([hidden])") || view.screen === "new" || view.screen === "fish" || (view.screen === "profile" && profEdit) || document.querySelector(".ideanim");   // anche durante la scatola dei vermi
   if (busy) return;
   SYNC.renderPending = false;
   var y = window.scrollY; render(); window.scrollTo(0, y);
@@ -2175,7 +2252,7 @@ var SPOTIFY_PL = "66ntL7C4RFSIlNRpB6hKLB";
 var MUSIC = { open: false };
 function musicBox() {
   var sec = el("div", "sec");
-  sec.appendChild(el("h2", "", "Colonna sonora \ud83c\udfb6"));
+  sec.appendChild(el("h2", "", "\ud83c\udfb6 Colonna sonora"));
   sec.appendChild(el("p", "note", "La playlist per lanciare meglio: la musica non far\u00e0 abboccare i pesci, ma almeno tu sei di buon umore."));
   var bar = el("div", "bar");
   var a = el("a", "btn small", "Apri su Spotify"); a.href = "https://open.spotify.com/playlist/" + SPOTIFY_PL; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.textDecoration = "none"; a.style.display = "inline-flex"; a.style.alignItems = "center";
@@ -2204,7 +2281,7 @@ function musicBox() {
 function syncBox() {
   var cfg = syncCfg() || {};
   var d = el("details"); d.open = SYNC.keepOpen;
-  d.appendChild(el("summary", "", "Sincronizzazione (Google Fogli)" + (cfg.url ? " \u2601\ufe0f" : "")));
+  d.appendChild(el("summary", "", "\u2601\ufe0f Sincronizzazione (Google Fogli)" + (cfg.url ? " \u00b7 attiva" : "")));
   d.appendChild(el("p", "note", "Collega l\u2019app al foglio Google per condividere i dati con gli altri telefoni. " + (isAdmin() ? "L\u2019indirizzo resta solo su questo telefono; l\u2019accesso" : "L\u2019accesso") + " lo gestisce il login. Le foto caricate a mano non vengono condivise."));
   var l1 = el("label", "f", "Indirizzo dello script (finisce con /exec)"); l1.htmlFor = "syurl";
   var u = el("input"); u.type = "text"; u.id = "syurl"; u.value = cfg.url || ""; u.placeholder = "https://script.google.com/macros/s/\u2026/exec"; u.autocomplete = "off"; u.setAttribute("autocapitalize", "off");
@@ -2787,7 +2864,7 @@ function pushRefresh() {
 // Riquadro nelle impostazioni (home)
 function pushBox() {
   var p = pushCfg(), d = el("details"); d.open = SYNC.keepOpen;
-  d.appendChild(el("summary", "", "Notifiche push" + (p.on ? " \ud83d\udd14" : "")));
+  d.appendChild(el("summary", "", "\ud83d\udd14 Notifiche push" + (p.on ? " \u00b7 attive" : "")));
   d.appendChild(el("p", "note", "Quando un altro pescatore registra una cattura ricevi una notifica con chi \u00e8 stato, il pesce, il punteggio finale e una frase per consolarti. Su iPhone serve iOS 16.4 o successivo e l\u2019app aggiunta alla schermata Home. Prima va configurato lo script Google (vedi README)."));
   var lb = el("label", "f", "Chi sei?"); lb.htmlFor = "pushwho";
   var sel = el("select"); sel.id = "pushwho";
@@ -2843,11 +2920,85 @@ function ideasDel(id) {
   return true;
 }
 function ideasDate(ts) { var d = new Date(ts); return d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear(); }
+// Animazione dopo l'invio di un consiglio: compare la scatola dei vermi (tonda, fondo verde, coperchio rosso dentellato),
+// il foglio con il consiglio si accartoccia, la scatola si apre (spuntano i vermi), il foglio ci finisce dentro e la scatola si richiude.
+// Solo decorazione: il consiglio è già salvato. Con "Riduci movimento" non parte (onMsg/onEnd subito).
+function ideasAnim(host, text, onMsg, onEnd) {
+  var old = host.querySelector(".ideanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  if (red || !window.requestAnimationFrame) { onMsg(); onEnd(); return; }
+  var NS = "http://www.w3.org/2000/svg", wrap = document.createElement("div"); wrap.className = "ideanim";
+  wrap.innerHTML = '<svg viewBox="0 0 380 250" width="100%" role="img" aria-label="Il consiglio finisce nella scatola dei vermi" style="display:block;max-width:380px;margin:8px auto 0">'
+    + '<g class="ia-box"><path d="M213 180 V222 A62 17 0 0 0 337 222 V180 Z" fill="#1d5a49"/><path d="M213 214 V222 A62 17 0 0 0 337 222 V214 A62 17 0 0 1 213 214 Z" fill="#164637"/>'
+    + '<path d="M222 186 V218" stroke="#2f7a64" stroke-width="3" stroke-linecap="round" opacity="0.6"/><ellipse cx="275" cy="180" rx="62" ry="17" fill="#174a3b"/><ellipse cx="275" cy="181" rx="56" ry="13.5" fill="#4a2f1c"/>'
+    + '<g fill="#5e3d25"><circle cx="252" cy="181" r="2"/><circle cx="290" cy="185" r="1.6"/><circle cx="306" cy="178" r="1.8"/><circle cx="265" cy="187" r="1.4"/></g>'
+    + '<g class="ia-worms"></g><g class="ia-crumbs"></g>'
+    + '<g class="ia-paper"><polygon fill="#fffdf6" stroke="#cfc6ae" stroke-width="1.2"/><g class="ia-lines" stroke="#bcd3e3" stroke-width="1.5" stroke-linecap="round"></g>'
+    + '<text x="-38" y="-38" style="font-size:11px;fill:#33505a;font-family:Georgia,serif"></text>'
+    + '<g class="ia-creases" stroke="#c4b994" stroke-width="1" fill="none" opacity="0"><path d="M-12 -6 L2 2 L-4 12"/><path d="M6 -14 L4 -2 L14 6"/><path d="M-14 8 L-2 4"/></g></g>'
+    + '<path d="M213 180 A62 17 0 0 0 337 180" fill="none" stroke="#2a7360" stroke-width="2"/>'
+    + '<g class="ia-lid"><path d="M208 166 V178 A67 19 0 0 0 342 178 V166 Z" fill="#c8281f"/><g class="ia-notch" fill="#7d1410"></g>'
+    + '<ellipse cx="275" cy="166" rx="67" ry="19" fill="#e0342a" stroke="#b5221a" stroke-width="1"/><g class="ia-holes" fill="#8e1a14"></g></g></g></svg>';
+  host.appendChild(wrap);
+  function q(c) { return wrap.querySelector("." + c); }
+  function mk(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+  var box = q("ia-box"), lid = q("ia-lid"), paper = q("ia-paper"), poly = paper.querySelector("polygon"), lines = q("ia-lines"), ptxt = paper.querySelector("text"), creases = q("ia-creases"), wormsG = q("ia-worms"), crumbs = q("ia-crumbs");
+  var i, k, th;
+  for (i = 0; i < 13; i++) { th = Math.PI * (0.06 + 0.88 * i / 12); mk("rect", { x: (275 - 67 * Math.cos(th) - 1.6).toFixed(1), y: (178 + 19 * Math.sin(th) - 9).toFixed(1), width: 3.2, height: 8, rx: 1 }, q("ia-notch")); }
+  for (var r = -2; r <= 2; r++) for (var c = -3; c <= 3; c++) if (Math.abs(c) + Math.abs(r) <= 4) mk("circle", { cx: 275 + c * 9 + (r % 2 ? 4.5 : 0), cy: 166 + r * 5, r: 1.1 }, q("ia-holes"));
+  for (k = 0; k < 6; k++) mk("line", { x1: -36, x2: k === 5 ? 10 : 36, y1: -22 + k * 13, y2: -22 + k * 13 }, lines);
+  var t = String(text || "").replace(/\s+/g, " ").trim() || "Un’idea geniale";
+  ptxt.textContent = t.length > 16 ? t.slice(0, 15) + "…" : t;
+  var W = 96, H = 118, N = 20, rect = [], ball = [];
+  function perim(n) { var L = 2 * (W + H), d = n / N * L, x, y; if (d < W) { x = d; y = 0; } else if (d < W + H) { x = W; y = d - W; } else if (d < 2 * W + H) { x = W - (d - W - H); y = H; } else { x = 0; y = H - (d - 2 * W - H); } return [x - W / 2, y - H / 2]; }
+  for (i = 0; i < N; i++) { rect.push(perim(i)); var an = Math.atan2(rect[i][1], rect[i][0]), rr = i % 2 ? 15 : 20 + (i % 3) * 2; ball.push([Math.cos(an) * rr, Math.sin(an) * rr]); }
+  var worms = [{ x: 248, ph: 0, h: 16 }, { x: 266, ph: 1.7, h: 24 }, { x: 286, ph: 3.1, h: 15 }, { x: 303, ph: 4.4, h: 20 }];
+  var wp = worms.map(function () { return [mk("path", { fill: "none", stroke: "#e3889a", "stroke-width": 6, "stroke-linecap": "round" }, wormsG), mk("circle", { r: 1.1, fill: "#4a2f1c" }, wormsG)]; });
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = cl(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function seg(x, a, b) { return ease((x - a) / (b - a)); }
+  function drawWorms(now, amt, ex) {
+    wormsG.setAttribute("opacity", amt > 0.02 ? 1 : 0);
+    worms.forEach(function (w, n) { var h = w.h * amt * (1 + ex), y0 = 183, d = "M" + w.x + " " + y0, hx = w.x, hy = y0;
+      for (var s = 1; s <= 6; s++) { var f = s / 6; hx = w.x + Math.sin(now * 0.007 + w.ph + f * 3) * 4.5 * f * (1 + ex); hy = y0 - h * f; d += " L" + hx.toFixed(1) + " " + hy.toFixed(1); }
+      wp[n][0].setAttribute("d", d); wp[n][1].setAttribute("cx", (hx + 1.4).toFixed(1)); wp[n][1].setAttribute("cy", (hy + 0.8).toFixed(1)); });
+  }
+  function setPaper(cr, x, y, rot, sc, op) {
+    poly.setAttribute("points", rect.map(function (p, n) { var b = ball[n]; return (p[0] + (b[0] - p[0]) * cr).toFixed(1) + "," + (p[1] + (b[1] - p[1]) * cr).toFixed(1); }).join(" "));
+    paper.setAttribute("transform", "translate(" + x + "," + y + ") rotate(" + rot + ") scale(" + sc + ")"); paper.setAttribute("opacity", op);
+    var o = cl(1 - cr * 2.2); lines.setAttribute("opacity", o); ptxt.setAttribute("opacity", o); creases.setAttribute("opacity", cl(cr * 1.6 - 0.6));
+  }
+  var t0 = null, cr = [], said = false;
+  function frame(now) {
+    if (!wrap.isConnected) { if (!said) { said = true; onMsg(); } onEnd(); return; }      // ridisegnata nel frattempo: si chiude senza animazione
+    if (t0 === null) t0 = now;
+    var tt = now - t0;
+    var bIn = seg(tt, 0, 350), bOut = seg(tt, 4100, 4500), bs = 0.7 + 0.3 * bIn - 0.15 * bOut;
+    var sh = (tt > 3650 && tt < 3950) ? Math.sin((tt - 3650) / 22) * 2.2 * (1 - (tt - 3650) / 300) : 0;
+    box.setAttribute("transform", "translate(" + (275 + sh) + ",200) scale(" + bs + ") translate(-275,-200)"); box.setAttribute("opacity", cl(bIn - bOut));
+    var open = tt < 3200 ? seg(tt, 1000, 1450) : 1 - seg(tt, 3200, 3650), hop = (tt > 3650 && tt < 3800) ? Math.sin((tt - 3650) / 150 * Math.PI) * -3 : 0;
+    lid.setAttribute("transform", "translate(0," + hop + ") rotate(" + (72 * open).toFixed(1) + ",342,172)");
+    var wa = tt < 3200 ? seg(tt, 1250, 1650) : 1 - seg(tt, 2900, 3250), ex = (tt > 2150 && tt < 2900) ? Math.sin((tt - 2150) / 750 * Math.PI) * 0.9 : 0;
+    drawWorms(now, wa, ex);
+    if (tt < 450) { var a = ease(tt / 450); setPaper(0, 95, 130 - 40 * a, 0, 0.5 + 0.5 * a, cl(tt / 200)); }
+    else if (tt < 1350) { var cc = ease((tt - 450) / 900), j = Math.sin((tt - 450) / 40) * 3 * (1 - cc); setPaper(cc, 95 + j, 90, cc * -40 + j, 1 - 0.1 * cc, 1); }
+    else if (tt < 1550) setPaper(1, 95, 90 + Math.sin((tt - 1350) / 200 * Math.PI) * 4, -40, 0.9, 1);
+    else if (tt < 2200) { var u = (tt - 1550) / 650; setPaper(1, 95 + 180 * u, 90 - 100 * u + 188 * u * u, -40 - u * 500, 0.9 - 0.25 * u, 1); }
+    else if (tt < 2450) { var v = (tt - 2200) / 250; setPaper(1, 275, 178 + 6 * v, -540, 0.65 * (1 - v), 1 - v); }
+    else paper.setAttribute("opacity", 0);
+    if (tt >= 2200 && !cr.length) for (i = 0; i < 8; i++) cr.push({ el: mk("circle", { r: (1.4 + Math.random() * 1.4).toFixed(1), fill: "#5b3a22" }, crumbs), x: 265 + Math.random() * 20, y: 180, vx: (Math.random() - .5) * 46, vy: 18 + Math.random() * 22 });
+    cr.forEach(function (o) { var kk = (tt - 2200) / 650; o.el.setAttribute("cx", (o.x + o.vx * kk).toFixed(1)); o.el.setAttribute("cy", (o.y - o.vy * kk + 40 * kk * kk).toFixed(1)); o.el.setAttribute("opacity", cl(1 - kk)); });
+    if (tt > 3700 && !said) { said = true; onMsg(); }
+    if (tt < 4550) requestAnimationFrame(frame); else { wrap.remove(); onEnd(); }
+  }
+  setPaper(0, 95, 130, 0, 0.5, 0); box.setAttribute("opacity", 0);
+  requestAnimationFrame(frame);
+}
 function ideasBox() {
   var det = el("details"); det.open = IDEAS.open;
   det.addEventListener("toggle", function () { IDEAS.open = det.open; });
   var openN = ideas.filter(function (x) { return !x.done; }).length;
-  det.appendChild(el("summary", "", "Consigli per migliorare l\u2019app" + (openN ? " (" + openN + ")" : "")));
+  det.appendChild(el("summary", "", "\ud83d\udca1 Consigli per migliorare l\u2019app" + (openN ? " (" + openN + ")" : "")));
   det.appendChild(el("p", "note", "Qualcosa che non ti torna o che vorresti? Scrivilo qui: lo vedono tutti, anonimo, e chi lo sistema lo spunta."));
   if (!syncCfg()) det.appendChild(el("p", "note", "Attenzione: senza il collegamento al foglio (riquadro Sincronizzazione) il consiglio resta solo su questo telefono."));
   var ta = el("textarea", "bio"); ta.id = "ideatxt"; ta.maxLength = 500; ta.style.minHeight = "90px";
@@ -2890,8 +3041,15 @@ function ideasBox() {
     });
   }
   bt.onclick = function () {
-    if (ideasAdd(ta.value)) { ta.value = ""; IDEAS.ok = true; IDEAS.msg = "Abbiamo inserito la tua proposta nella scatola dei consigli"; draw(); }
-    else { IDEAS.ok = false; IDEAS.msg = "Il campo \u00e8 vuoto come il retino dopo una giornata storta."; }
+    var txt = ta.value;
+    if (ideasAdd(txt)) {
+      ta.value = ""; IDEAS.ok = true; IDEAS.msg = "Abbiamo inserito la tua proposta nella scatola dei consigli"; draw();
+      st.innerHTML = ""; st.style.cssText = "";                                          // il messaggio arriva quando la scatola si chiude
+      var hold = el("div"); det.insertBefore(hold, st);                                 // la scatola sta tra il pulsante e il messaggio
+      ideasAnim(hold, txt, showMsg, function () { if (hold.parentNode) hold.remove(); syncRefreshUI(false); });   // poi l'aggiornamento rimandato, se c'era
+      return;
+    }
+    IDEAS.ok = false; IDEAS.msg = "Il campo \u00e8 vuoto come il retino dopo una giornata storta.";
     showMsg();
   };
   [ta, bt, st, list].forEach(function (x) { det.appendChild(x); });
@@ -2964,7 +3122,7 @@ function renderLogin(app) {
   app.appendChild(banner());
   var cfg = lsGet(K_SCFG) || {};
   var f = el("form", "card"); f.setAttribute("autocomplete", "on");
-  f.appendChild(el("h2", "", "Accedi"));
+  f.appendChild(el("h2", "", "\ud83d\udd11 Accedi"));
   var url = null;
   if (!cfg.url) {
     var l0 = el("label", "f", "Indirizzo dello script (solo la prima volta, finisce con /exec)"); l0.htmlFor = "lgurl";
@@ -3691,7 +3849,7 @@ function trophiesOf(name) {
       var fname = sp ? sp.name : cupFishName(key, key.replace(/^n:/, ""));
       out.push({ k: "cup:" + key, cup: key, fname: fname, n: cupLabel(fname), ev: ev, d: ev.end });
     });
-    if (ev.ceremony && cerSpoon(ev).indexOf(name) >= 0) out.push({ k: AW_SPOON.k, ev: ev, d: ev.end });   // cucchiaio di legno
+    if (ev.ceremony && cerSpoon(ev).indexOf(name) >= 0) out.push({ k: AW_SPOON.k, ev: ev, d: ev.end });   // coppa del verminaro
   });
   return out;
 }
@@ -3721,7 +3879,7 @@ function trophyBoard(name) {
     grid.appendChild(tile);
   });
   sec.appendChild(grid);
-  var dt = el("details", "awlist"); dt.appendChild(el("summary", "", "Dove e quando (" + list.length + ")"));
+  var dt = el("details", "awlist"); dt.appendChild(el("summary", "", "\ud83d\udccd Dove e quando (" + list.length + ")"));
   var ul = el("ul");
   list.slice().sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; }).forEach(function (t) {
     ul.appendChild(el("li", "", trName(t) + " \u00b7 " + t.ev.name + (t.cup ? "" : " \u00b7 " + parse(t.d).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }))));
@@ -4159,65 +4317,65 @@ function lateBox() {
 
 // ---------- CERIMONIA DI CHIUSURA: podio, corona, coriandoli, fanfara e scherno per l'ultimo ----------
 // La apre un amministratore a evento finito (dall'ultimo giorno in poi): ev.ceremony = { at, by } nel record dell'evento.
-// Da lì tutti la possono vedere e rivedere. L'ultimo classificato (anche ex aequo) prende il Cucchiaio di legno in bacheca.
+// Da lì tutti la possono vedere e rivedere. L'ultimo classificato (anche ex aequo) prende la coppa del verminaro in bacheca.
 // Nessun punto in classifica: è tutta scena. La musica è sintetizzata dall'app (originale), con il tasto per spegnerla.
-var AW_SPOON = { k: "cucchiaio", n: "Il cucchiaio di legno" };
-var CER_SPOON_IMG = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjM0Ij48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImJnIiBjeD0iNTAlIiBjeT0iNDUlIiByPSI3MCUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZThjZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjYzlhMCIvPjwvcmFkaWFsR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJ3IiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYzU4YjRmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzlhNjMzMiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzZlNDIyMCIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJyIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYzc5YTViIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjOWE2ZDM2Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMzQiIGZpbGw9InVybCgjYmcpIi8+PGcgdHJhbnNmb3JtPSJyb3RhdGUoLTM4IDEwMCAxMDUpIj48cmVjdCB4PSI5MyIgeT0iNzAiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMTgiIHJ4PSI3IiBmaWxsPSJ1cmwoI3cpIi8+PHBhdGggZD0iTTk2IDkyIEM5NiAxMjAgMTA0IDE1MCAxMDAgMTg2IiBzdHJva2U9IiM1YTM1MTkiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjM1Ii8+PGVsbGlwc2UgY3g9IjEwMCIgY3k9IjUwIiByeD0iMzAiIHJ5PSI0MCIgZmlsbD0idXJsKCN3KSIvPjxlbGxpcHNlIGN4PSIxMDAiIGN5PSI0OCIgcng9IjIyIiByeT0iMzEiIGZpbGw9IiM3YTRhMjQiIG9wYWNpdHk9Ii41NSIvPjxwYXRoIGQ9Ik04NiAzNCBDOTAgMjYgOTggMjIgMTA2IDI0IiBzdHJva2U9IiNmMWQzYTYiIHN0cm9rZS13aWR0aD0iMyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuNyIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjE4MCIgcj0iNCIgZmlsbD0iIzVhMzUxOSIgb3BhY2l0eT0iLjYiLz48L2c+PHBhdGggZD0iTTE4IDE3NiBMNDAgMTcwIEw0MCAyMDQgTDE4IDE5OCBMMjYgMTg3IFoiIGZpbGw9IiM4YzYyMzIiLz48cGF0aCBkPSJNMTgyIDE3NiBMMTYwIDE3MCBMMTYwIDIwNCBMMTgyIDE5OCBMMTc0IDE4NyBaIiBmaWxsPSIjOGM2MjMyIi8+PHBhdGggZD0iTTM2IDE2OCBRMTAwIDE1NiAxNjQgMTY4IEwxNjQgMjAyIFExMDAgMTkwIDM2IDIwMiBaIiBmaWxsPSJ1cmwoI3IpIiBzdHJva2U9IiM2YjRhMjIiIHN0cm9rZS13aWR0aD0iMS41Ii8+PHRleHQgeD0iMTAwIiB5PSIxOTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjExIiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjNGEyZjEyIiBsZXR0ZXItc3BhY2luZz0iLjMiPkNVQ0NISUFJTyBESSBMRUdOTzwvdGV4dD48L3N2Zz4K";
+var AW_SPOON = { k: "verminaro", n: "La coppa del verminaro" };   // all'ultimo classificato (verminaro = chi pesca con camole e vermi)
+var CER_SPOON_IMG = "data:image/jpeg;base64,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";   // coppa del verminaro (dipinta). ECCEZIONE voluta dal gruppo: gli ami CON ardiglione qui sono la presa in giro, vale solo per questa coppa
 var K_CERMUTE = "coppie.cerimonia.muto.v1";
 var CER_SCHERNO = [
-  "Ultimo, ma con una costanza ammirevole: non ha mai rischiato di vincere.",
-  "Il fiume ringrazia: grazie a lui, anche oggi le trote hanno dormito tranquille.",
-  "Ha pescato così poco che il guardapesca gli ha chiesto se era lì per un picnic.",
-  "Le trote lo hanno votato all’unanimità “pescatore più simpatico”. Più innocuo, in realtà.",
-  "La sua mosca ha visto più alberi che acqua.",
-  "Ha confuso il guadino con un portaombrelli: tanto non serviva.",
-  "In classifica è così in basso che per trovarlo serve l’ecoscandaglio.",
-  "Ha portato a casa un risultato storico: nessuno l’ha mai superato… dal basso.",
-  "Il suo nodo preferito? Quello in gola alla lettura della classifica.",
-  "Ha lanciato tanto, ha ferrato poco, ha mangiato molto. Due su tre non è male.",
-  "Gli hanno consigliato una mosca nuova. Gli conveniva un hobby nuovo.",
-  "Ha passato la giornata a studiare il fiume. Il fiume ha passato la giornata a ridere.",
-  "Se il cappotto fosse uno sport olimpico, oggi sarebbe sul gradino più alto.",
-  "Il suo pescato sta tutto in una foto. Anzi, in nessuna foto.",
-  "Le trote lo seguono su Instagram: è il loro comico preferito.",
-  "Ha preso più rami che pesci, e più freddo che rami.",
-  "Ha dimostrato che la pesca è anche pazienza. Tanta, tanta pazienza. Infinita.",
-  "Il suo segreto? Lasciare i pesci agli altri. Generosità pura.",
-  "Era in forma smagliante. Il problema è che i pesci pure.",
-  "Ha fatto la giornata perfetta per chi voleva solo prendere aria.",
-  "Promette che la prossima volta andrà meglio. Lo promette da anni.",
-  "La sua canna da mosca chiede il trasferimento a un altro pescatore.",
-  "Ha catturato l’attenzione di tutti. I pesci, invece, no.",
-  "Nel dubbio, ha lasciato decidere ai pesci. Hanno deciso di no.",
-  "Ha studiato tutto: mosche, correnti, insetti. Gli manca solo la parte dove si prende il pesce.",
-  "Il grotto lo aspettava già dalle undici: aveva capito tutto prima di lui.",
-  "Ha il record di lanci perfetti nel punto sbagliato.",
-  "È ultimo, ma ha lo stile del primo. Peccato che non dia punti.",
-  "Sulla riva lo chiamano “l’ambientalista”: non tocca un pesce nemmeno per sbaglio.",
-  "Ha regalato ai compagni la gioia più grande: non essere ultimi.",
-  "Ha pescato con il cuore. Il cuore, purtroppo, non ha la ferrata.",
-  "Ha chiesto il riconteggio. Il riconteggio ha confermato: ultimo, con onore.",
-  "Il suo carniere è leggerissimo: ideale per le lunghe camminate.",
-  "Oggi i pesci hanno avuto un alleato fidato. Sappiamo chi.",
-  "Ha passato più tempo a cambiare mosca che a pescarci. E si vede.",
-  "Il fiume gli ha mandato un messaggio chiaro: “non oggi”. Ripetuto tutto il giorno.",
-  "La sua tecnica è rivoluzionaria: pesca e rilascio, senza la parte della pesca.",
-  "Da domani, corso intensivo con il compagno di squadra. Il compagno ha già la febbre.",
-  "Il cucchiaio di legno gli sta benissimo. Quasi meglio della canna.",
-  "Ha dimostrato una qualità rara: la coerenza. Dal primo all’ultimo minuto.",
-  "Il suo miglior lancio di oggi? La scusa del vento. Perfetta, precisa, elegante.",
-  "Ultimo in classifica, primo nel cuore. Del fiume, che lo ama perché non lo disturba.",
-  "Gli abbiamo preparato un posto speciale sul podio: sotto.",
-  "Il guadino è tornato a casa asciutto. Come nuovo, quasi da rivendere.",
-  "Ha confermato la regola: c’è sempre qualcuno che rende felici tutti gli altri.",
-  "Le statistiche dicono che prima o poi prenderà qualcosa. Le statistiche sono ottimiste.",
-  "La sua giornata è un manuale: “Come non si fa”, edizione illustrata.",
-  "Dicono che il pescatore vero si vede nella sconfitta. Oggi l’abbiamo visto benissimo.",
-  "Applauso, per favore. Senza di lui, qualcun altro sarebbe ultimo.",
-  "Torna a casa con il cucchiaio di legno: almeno la polenta la gira come un campione."
+  "Ultimo, ma con una costanza ammirevole: oggi pescava come un verminaro della domenica.",
+  "Il fiume ringrazia: con lui in acqua le trote hanno dormito come camole in frigo.",
+  "Ha pescato così poco che il guardapesca gli ha chiesto dove teneva il barattolo dei vermi.",
+  "Le trote lo hanno votato all’unanimità “miglior verminaro dell’anno”. Non era un complimento.",
+  "La sua mosca ha visto più alberi che acqua. Con un lombrico almeno sarebbe affondata.",
+  "Ha passato la giornata a cercare il galleggiante. Non ce l’aveva, ma il pensiero c’era.",
+  "In classifica è così in basso che per trovarlo bisogna scavare. Come per i lombrichi.",
+  "Ha portato a casa un risultato storico: nemmeno un verminaro col secchio pieno fa peggio.",
+  "Si dice che abbia nascosto una scatoletta di camole nel gilet. Le prove sono schiaccianti (i risultati pure).",
+  "Ha lanciato tanto, ha ferrato poco, ha mangiato molto. I vermi, almeno, sono rimasti al sicuro.",
+  "Gli hanno consigliato una mosca nuova. Lui ha chiesto dove si comprano le camole.",
+  "Ha studiato il fiume tutto il giorno. Il fiume ha studiato lui e ha deciso: verminaro.",
+  "Se il cappotto fosse uno sport olimpico, oggi sarebbe sul podio. Con il barattolo dei vermi al collo.",
+  "Il suo pescato sta tutto in un barattolo di camole. Vuoto.",
+  "Le trote lo seguono su Instagram: lo chiamano “il lombrico che cammina”.",
+  "Ha preso più rami che pesci, e più freddo che rami. Il verminaro, almeno, si siede.",
+  "Ha dimostrato che la pesca è pazienza. Tanta. Infinita. Da verminaro sulla panchina del molo.",
+  "Il suo segreto? Lasciare i pesci agli altri e sognare un bel lombrico grasso.",
+  "Era in forma smagliante. Il problema è che pescava come un verminaro senza vermi.",
+  "Ha fatto la giornata perfetta per chi voleva solo prendere aria. E scavare in giardino.",
+  "Promette che la prossima volta andrà meglio. Intanto ha già prenotato le camole.",
+  "La sua canna da mosca chiede il trasferimento: dice che lui la tratta come una canna da verme.",
+  "Ha catturato l’attenzione di tutti. I pesci, invece, aspettavano il lombrico.",
+  "Nel dubbio, ha lasciato decidere ai pesci. Hanno deciso: “ripassa con le camole”.",
+  "Ha studiato tutto: mosche, correnti, insetti. Gli manca solo la parte dove il pesce abbocca, verme compreso.",
+  "Il grotto lo aspettava già dalle undici. Il barattolo di vermi, dalle nove.",
+  "Ha il record di lanci perfetti nel punto sbagliato. Un verminaro almeno sta fermo nel punto giusto.",
+  "È ultimo, ma ha lo stile del primo. Lo stile del primo verminaro del paese.",
+  "Sulla riva lo chiamano “Camola”: non tocca un pesce nemmeno per sbaglio.",
+  "Ha regalato ai compagni la gioia più grande: non essere loro i verminari della giornata.",
+  "Ha pescato con il cuore. Il cuore, purtroppo, voleva un lombrico.",
+  "Ha chiesto il riconteggio. Il riconteggio ha confermato: ultimo, e con l’odore di terra smossa.",
+  "Il suo carniere è leggerissimo: ci starebbe giusto una scatoletta di camole.",
+  "Oggi i pesci hanno avuto un alleato fidato. Sappiamo chi, e sappiamo cosa teneva in tasca.",
+  "Ha cambiato mosca venti volte. Alla ventunesima ha guardato il prato e ha pensato ai vermi.",
+  "Il fiume gli ha mandato un messaggio chiaro: “qui si va a mosca, non a lombrichi”.",
+  "La sua tecnica è rivoluzionaria: pesca e rilascio, senza la parte della pesca. E con il barattolo dietro.",
+  "Da domani corso intensivo con il compagno di squadra. Il compagno ha già nascosto le camole.",
+  "La coppa del verminaro gli sta benissimo. Quasi meglio della canna.",
+  "Ha dimostrato una qualità rara: la coerenza. Dal primo all’ultimo minuto, verminaro dentro.",
+  "Il suo miglior lancio di oggi? La scusa del vento. Un verminaro non ne ha bisogno: il verme scende da solo.",
+  "Ultimo in classifica, primo nel cuore. Dei lombrichi, che oggi l’hanno scampata grazie a lui.",
+  "Gli abbiamo preparato un posto speciale sul podio: sotto, dove stanno i vermi.",
+  "Il guadino è tornato a casa asciutto. Il barattolo delle camole, invece, è stato aperto due volte.",
+  "Ha confermato la regola: c’è sempre un verminaro che rende felici tutti gli altri.",
+  "Le statistiche dicono che prima o poi prenderà qualcosa. Le statistiche non sanno che userà un lombrico.",
+  "La sua giornata è un manuale: “Come diventare verminaro in otto ore”, edizione illustrata.",
+  "Dicono che il pescatore vero si vede nella sconfitta. Oggi abbiamo visto benissimo il verminaro.",
+  "Applauso, per favore. Senza di lui, qualcun altro avrebbe dovuto portarsi a casa la coppa del verminaro.",
+  "Torna a casa con la coppa del verminaro: il verme nella coppa è l’unico che oggi ha abboccato."
 ];
 function cerCanOpen(ev) { return isAdmin() && !!ev && !ev.ceremony && !!ev.end && today() >= ev.end; }
-// chi prende il cucchiaio di legno: ultimi in classifica individuale (anche ex aequo), solo a cerimonia aperta
+// chi prende la coppa del verminaro: ultimi in classifica individuale (anche ex aequo), solo a cerimonia aperta
 function cerSpoon(ev) {
   if (!ev || !ev.ceremony) return [];
   return standings(ev).rows.filter(function (r) { return r.last; }).map(function (r) { return r.name; });
@@ -4338,10 +4496,10 @@ function ceremonyShow(ev) {
     b.appendChild(el("div", "cerkick", "Prima, un doveroso omaggio a…"));
     b.appendChild(avs(last, "sad"));
     b.appendChild(el("h2", "", names(last)));
-    b.appendChild(el("div", "cersub", "Ultimo posto · " + pts(last[0].total) + " · maglia nera dell’evento"));
+    b.appendChild(el("div", "cersub", "Ultimo posto · " + pts(last[0].total) + " · verminaro ufficiale dell’evento"));
     b.appendChild(el("p", "cerquote", "“" + CER_SCHERNO[Math.floor(Math.random() * CER_SCHERNO.length)] + "”"));
     var sp = el("div", "cerspoon"); var im = el("img"); im.src = CER_SPOON_IMG; im.alt = ""; sp.appendChild(im);
-    sp.appendChild(el("span", "", "Il cucchiaio di legno va nella sua bacheca. Per sempre."));
+    sp.appendChild(el("span", "", "La coppa del verminaro va nella sua bacheca. Per sempre, o finch\u00e9 non impara a pescare a mosca."));
     b.appendChild(sp);
   } });
   pod.slice().reverse().forEach(function (g) {
@@ -4439,7 +4597,7 @@ function ceremonyBox(ev) {
     c.appendChild(el("p", "note", "Evento finito: quando siete tutti insieme (meglio se al grotto), aprite la cerimonia. Podio, corona, coriandoli e un pensiero speciale per l’ultimo."));
     var o = el("button", "btn main", "Apri la cerimonia"); o.type = "button";
     o.onclick = function () {
-      if (!confirm("Aprire la cerimonia di «" + ev.name + "»? Da adesso tutti la potranno vedere e l’ultimo classificato riceverà il cucchiaio di legno.")) return;
+      if (!confirm("Aprire la cerimonia di «" + ev.name + "»? Da adesso tutti la potranno vedere e l’ultimo classificato riceverà la coppa del verminaro.")) return;
       ev.ceremony = { at: Date.now(), by: authGet().who }; saveEvents(); render(); ceremonyShow(ev);
     };
     c.appendChild(o); return c;
@@ -4449,13 +4607,13 @@ function ceremonyBox(ev) {
   c.appendChild(b);
   if (adm) {
     var u = el("button", "link", "Annulla l’apertura"); u.type = "button";
-    u.onclick = function () { if (confirm("Chiudere di nuovo la cerimonia? Il cucchiaio di legno sparisce dalla bacheca finché non la riaprite.")) { delete ev.ceremony; saveEvents(); render(); } };
+    u.onclick = function () { if (confirm("Chiudere di nuovo la cerimonia? La coppa del verminaro sparisce dalla bacheca finché non la riaprite.")) { delete ev.ceremony; saveEvents(); render(); } };
     c.appendChild(u);
   }
   return c;
 }
 
-AW_IMG[AW_SPOON.k] = CER_SPOON_IMG; AW_ORDER.push(AW_SPOON);              // il cucchiaio di legno entra in bacheca (ultimo della fila)
+AW_IMG[AW_SPOON.k] = CER_SPOON_IMG; AW_ORDER.push(AW_SPOON);              // la coppa del verminaro entra in bacheca (ultima della fila)
 
 // ---------- SUONO DEL MULINELLO: quando arriva una notifica e l'app \u00e8 aperta, la frizione di un tarpon che sfriziona ----------
 // Le notifiche web non possono avere un suono proprio: il service worker avvisa l'app aperta (messaggio "reel") e l'app suona.
@@ -4512,7 +4670,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.22.8";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.27.9";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -4600,7 +4758,7 @@ function rulesData() {
     ["\ud83c\udfc6 Cerimonia di chiusura", [
       "A evento finito (dall\u2019ultimo giorno in poi) un amministratore apre la cerimonia dalla pagina dell\u2019evento. Da quel momento tutti la possono guardare e riguardare.",
       "Si parte dall\u2019ultimo classificato (sotto il riflettore, con dedica personale), poi bronzo, argento e, dopo il rullo di tamburi, l\u2019oro: corona e coriandoli. Poi il podio, la squadra migliore (punteggio di squadra pi\u00f9 alto) e la sfilata dei trofei e delle coppe dell\u2019evento.",
-      "L\u2019ultimo della classifica individuale (anche a pari merito) riceve \u201c" + AW_SPOON.n + "\u201d, che resta nella sua bacheca. Se la classifica cambia, cambia anche il cucchiaio.",
+      "L\u2019ultimo della classifica individuale (anche a pari merito) riceve \u201c" + AW_SPOON.n + "\u201d, che resta nella sua bacheca. Se la classifica cambia, la coppa passa al nuovo ultimo.",
       "La cerimonia non d\u00e0 punti. La musica si pu\u00f2 spegnere con l\u2019altoparlante in alto."
     ]],
     ["\ud83c\udfaf Missioni", [
@@ -4678,7 +4836,7 @@ function shameTable() {
 }
 function shameBox() {
   var sec = el("div", "sec");
-  sec.appendChild(el("h2", "", "Wall of shame"));
+  sec.appendChild(el("h2", "", "\ud83d\udca9 Wall of shame"));
   var sh = shameTable();
   sec.appendChild(el("p", "note", "L\u2019albo d\u2019oro di tutti i tempi: chi vince un evento prende 3 punti, il secondo 2, il terzo 1. Gli altri sono qui per guardare e vergognarsi un pochino."));
   if (!sh.rows.length) {
@@ -4711,7 +4869,7 @@ function renderRank(app) {
   if (!ev) { go("home"); return; }
   var back = el("button", "link", "\u2190 " + ev.name); back.onclick = function () { go("event", ev.id); };
   app.appendChild(back);
-  app.appendChild(el("h1", "", "Classifica"));
+  app.appendChild(el("h1", "", "\ud83d\udcca Classifica"));
   var st = standings(ev);
   app.appendChild(el("p", "sub", ev.name + " \u00b7 " + st.days + (st.days === 1 ? " giorno conteggiato" : " giorni conteggiati")));
   st.rows.forEach(function (r, ri) {
