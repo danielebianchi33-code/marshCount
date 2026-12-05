@@ -284,6 +284,24 @@ select{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);bor
 /* ===== BACHECA DEI TROFEI ===== */
 .awboard{margin-top:16px}
 .card.awcups{margin-bottom:14px}
+.card.chatbox{margin-bottom:14px}.chathd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.chatnew{background:#ff6b35;color:#fff;font-size:.78rem;font-weight:600;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.chatprev{font-size:.92rem;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chatprev b{font-weight:600}
+.chatl{padding-bottom:8px}.chatday{text-align:center;font-size:.78rem;color:var(--muted);margin:14px 0 6px}
+.chatrow{display:flex;gap:6px;align-items:flex-end;margin:6px 0}.chatrow.me{justify-content:flex-end}
+.chatrow .av.chatav{width:30px;height:30px;font-size:.8rem;border-width:1px}
+.chatbub{max-width:78%;padding:7px 10px;border-radius:16px;border-top-left-radius:4px;background:var(--card);border:1px solid var(--border);overflow-wrap:anywhere}
+.chatrow.me .chatbub{background:var(--accent);color:var(--accent-t);border-color:var(--accent);border-radius:16px;border-top-right-radius:4px}
+.chatnm{font-size:.78rem;font-weight:600;color:var(--accent);margin-bottom:2px}
+.chattx{white-space:pre-wrap;line-height:1.4}.chattm{font-size:.72rem;opacity:.75;text-align:right;margin-top:3px}
+.chatimg{display:block;width:160px;max-width:100%;border-radius:10px;margin:2px 0 4px;cursor:zoom-in}
+.chatdel{background:none;border:0;padding:0;color:inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
+.chatbar{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
+.chatin{display:flex;gap:8px;align-items:flex-end}.chatin textarea{flex:1;min-height:42px;max-height:120px;resize:none;padding:10px 12px;border:1px solid var(--border);border-radius:20px;background:var(--card);color:var(--text);font:inherit}
+.chatbtn{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:1.1rem;padding:0;cursor:pointer}
+.chatbtn.send{background:#ff6b35;border-color:#ff6b35;color:#fff}
+.chatph{display:flex;align-items:center;gap:8px;font-size:.88rem;margin-bottom:6px}.chatph img{width:44px;height:44px;object-fit:cover;border-radius:8px}
+.chaterr{font-size:.85rem;color:var(--danger);min-height:0;margin-top:4px}
 .awnoimg{display:flex;align-items:center;justify-content:center;background:var(--card);aspect-ratio:200/234}
 .awnoimg svg{width:90%;height:auto}
 .awgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:10px}
@@ -860,6 +878,7 @@ function render() {
   else if (view.screen === "event") renderEvent(app);
   else if (view.screen === "rules") renderRules(app);
   else if (view.screen === "missions") renderMissions(app);
+  else if (view.screen === "chat") renderChat(app);
   else renderHome(app);
   app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v " + APP_VERSION));
 }
@@ -985,6 +1004,7 @@ function renderHome(app) {
     sec.appendChild(c);
   });
   app.appendChild(fold("eventi", sec));
+  app.appendChild(fold("chatg", chatGenBox()));                                    // chat generale (fuori dagli eventi)
   app.appendChild(fold("shame", shameBox()));                                      // Wall of shame
   app.appendChild(fold("regole", rulesBox()));                                     // regolamento
   app.appendChild(fold("missioni", misBox()));                                     // missioni
@@ -1165,6 +1185,185 @@ function awEditor(o, days, npl, onSave) {
 }
 
 // ---------- EVENTO ----------
+// ---------- CHAT DELL'EVENTO ----------
+// Un messaggio è un record chat:<evento>:<id> = { id, who, t, text, photo? }; sta in ev.chat[id].
+// Scrivono tutti i collegati, sempre; ognuno cancella i propri (gli amministratori tutti). Le foto: miniatura nel messaggio,
+// foto intera caricata su Drive come quelle delle catture (coda in IndexedDB). I non letti si contano su questo telefono.
+var K_CHATR = "coppie.chat.letti.v1";
+// Chat generale (Home): stesse regole, record chat:gen:<id>, messaggi salvati a parte (non è un evento)
+var K_CHATG = "coppie.chat.generale.v1";
+var CHATG = { id: "gen", name: "generale", gen: true, chat: lsGet(K_CHATG) || {} };
+function chatEv(id) { return id === CHATG.id ? CHATG : events.filter(function (x) { return x.id === id; })[0]; }
+function chatSave(ev) { if (ev === CHATG) { lsSave(K_CHATG, CHATG.chat); scheduleSync(); } else saveEvents(); }
+var CHAT = { timer: null, ph: null, ev: "" };
+var CHAT_MAX = 500;
+function chatList(ev) {
+  var c = ev.chat || {};
+  return Object.keys(c).map(function (k) { return c[k]; }).filter(function (m) { return m && m.id; }).sort(function (a, b) { return (a.t - b.t) || (a.id < b.id ? -1 : 1); });
+}
+function chatUnread(ev) {
+  var r = (lsGet(K_CHATR) || {})[ev.id] || 0, me = authGet();
+  return chatList(ev).filter(function (m) { return m.t > r && (!me || m.who !== me.who); }).length;
+}
+function chatMarkRead(ev) {
+  var l = chatList(ev); if (!l.length) return;
+  var r = lsGet(K_CHATR) || {}, last = l[l.length - 1].t;
+  if ((r[ev.id] || 0) < last) { r[ev.id] = last; lsSet(K_CHATR, r); }
+}
+function findChat(id) {
+  if (CHATG.chat[id]) return { c: CHATG.chat[id], ev: CHATG };
+  for (var a = 0; a < events.length; a++) { var m = (events[a].chat || {})[id]; if (m) return { c: m, ev: events[a] }; }
+  return null;
+}
+function chatCanDel(m) { var me = authGet(); return !!me && (me.who === m.who || isAdmin()); }
+function chatSend(ev, text, ph) {
+  var me = authGet(); text = String(text || "").replace(/\r/g, "").trim().slice(0, CHAT_MAX);
+  if (!me || (!text && !ph)) return null;
+  var m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), who: me.who, t: Date.now(), text: text };
+  if (ph) m.photo = { th: ph.th, id: "" };
+  if (!ev.chat) ev.chat = {};
+  ev.chat[m.id] = m;
+  chatSave(ev);
+  if (ph) { var name = ["chat", ev.name, me.who, m.id].join("_").replace(/[^\w.\-]+/g, "_") + ".jpg"; qPut({ id: m.id, data: ph.full, name: name }).then(function () { return photoUploadPending(); }); }
+  if (syncCfg()) {                                                        // notifica raggruppata: lo script ne manda al massimo una ogni 10 minuti per chat
+    var q = lsGet(K_NQ) || [];
+    q.push({ id: "chat-" + m.id, chat: ev.id, who: me.who, t: Date.now(), title: "💬 Nuovi messaggi nella chat " + (ev.gen ? "generale" : "di " + ev.name),
+      body: me.who + ": " + (text ? (text.length > 120 ? text.slice(0, 119) + "…" : text) : "📷 Foto"), url: "./?chat=" + encodeURIComponent(ev.id) });
+    lsSet(K_NQ, q); notifFlush();
+  }
+  chatMarkRead(ev);
+  return m;
+}
+function chatDel(ev, id) {
+  var m = (ev.chat || {})[id];
+  if (!m || !chatCanDel(m)) return false;
+  delete ev.chat[id]; qDel(id); chatSave(ev); return true;
+}
+function chatTime(t) { var d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function chatDay(t) { var s = ymd(new Date(t)), l = longDate(s); return s === today() ? "Oggi" : l.charAt(0).toUpperCase() + l.slice(1); }
+// riquadro nella pagina dell'evento (sotto la classifica)
+function chatBox(ev) {
+  var c = el("div", "card chatbox");
+  var hd = el("div", "chathd"); hd.appendChild(el("div", "t", "💬 Chat dell’evento"));
+  var n = chatUnread(ev); if (n) hd.appendChild(el("span", "chatnew", n + (n === 1 ? " nuovo" : " nuovi")));
+  c.appendChild(hd);
+  var l = chatList(ev).slice(-3);
+  if (!l.length) c.appendChild(el("p", "note", "Ancora nessun messaggio. Rompi il ghiaccio (quello del lago lascialo stare)."));
+  l.forEach(function (m) {
+    var ln = el("div", "chatprev"); ln.appendChild(el("b", "", m.who + ": "));
+    ln.appendChild(document.createTextNode(m.text || "📷 Foto")); if (m.text && m.photo) ln.appendChild(document.createTextNode(" 📷"));
+    c.appendChild(ln);
+  });
+  var b = el("button", "btn main", "Apri la chat"); b.type = "button"; b.style.marginTop = "10px";
+  b.onclick = function () { go("chat", ev.id); };
+  c.appendChild(b);
+  return c;
+}
+// sezione della Home (comprimibile): «💬 Chat generale», con i nuovi da leggere scritti nel titolo
+function chatGenBox() {
+  var sec = el("div", "sec chatgen"), n = chatUnread(CHATG);
+  sec.appendChild(el("h2", "", "💬 Chat generale" + (n ? " · " + n + (n === 1 ? " nuovo" : " nuovi") : "")));
+  var l = chatList(CHATG).slice(-3);
+  if (!l.length) sec.appendChild(el("p", "note", "Per tutto quello che non sta in un evento: uscite da organizzare, mosche da costruire, scuse da preparare."));
+  l.forEach(function (m) {
+    var ln = el("div", "chatprev"); ln.appendChild(el("b", "", m.who + ": "));
+    ln.appendChild(document.createTextNode(m.text || "📷 Foto")); if (m.text && m.photo) ln.appendChild(document.createTextNode(" 📷"));
+    sec.appendChild(ln);
+  });
+  var b = el("button", "btn main", "Apri la chat"); b.type = "button"; b.style.marginTop = "10px";
+  b.onclick = function () { go("chat", CHATG.id); };
+  sec.appendChild(b);
+  return sec;
+}
+// un messaggio (fumetto)
+function chatBubble(ev, m, me) {
+  var mine = me && m.who === me.who, row = el("div", "chatrow" + (mine ? " me" : ""));
+  row.setAttribute("data-id", m.id);
+  if (!mine) { var av = avatar(m.who); av.className += " chatav"; row.appendChild(av); }
+  var b = el("div", "chatbub");
+  if (!mine) b.appendChild(el("div", "chatnm", m.who));
+  if (m.photo && m.photo.th) {
+    var im = el("img", "chatimg"); im.src = m.photo.th; im.alt = "Foto di " + m.who;
+    im.onclick = function () { photoView({ id: m.id, photo: m.photo, fish: "💬 Chat", who: m.who }); };
+    b.appendChild(im);
+  }
+  if (m.text) b.appendChild(el("div", "chattx", m.text));
+  var ft = el("div", "chattm", chatTime(m.t));
+  if (chatCanDel(m)) {
+    var del = el("button", "chatdel", "Elimina"); del.type = "button";
+    del.onclick = function () {
+      if (!confirm("Eliminare questo messaggio per tutti? Non si torna indietro.")) return;
+      chatDel(ev, m.id); chatRefresh();
+    };
+    ft.appendChild(document.createTextNode(" · ")); ft.appendChild(del);
+  }
+  b.appendChild(ft); row.appendChild(b);
+  return row;
+}
+// ridisegna solo l'elenco dei messaggi (chi sta scrivendo non perde il testo)
+function chatRefresh() {
+  var box = document.querySelector(".chatl"); if (!box) return;
+  var ev = chatEv(view.id);
+  if (!ev) { go("home"); return; }
+  var atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80, me = authGet(), lastDay = "";
+  box.innerHTML = "";
+  var l = chatList(ev);
+  if (!l.length) box.appendChild(el("p", "note chatempty", "Qui non abbocca ancora niente. Scrivi tu il primo messaggio."));
+  l.forEach(function (m) {
+    var dk = ymd(new Date(m.t));
+    if (dk !== lastDay) { box.appendChild(el("div", "chatday", chatDay(m.t))); lastDay = dk; }
+    box.appendChild(chatBubble(ev, m, me));
+  });
+  chatMarkRead(ev);
+  if (atBottom || CHAT.scroll) { CHAT.scroll = false; window.scrollTo(0, document.body.scrollHeight); }
+}
+function renderChat(app) {
+  var ev = chatEv(view.id);
+  if (!ev) { go("home"); return; }
+  if (CHAT.ev !== ev.id) { CHAT.ev = ev.id; CHAT.ph = null; }
+  var back = el("button", "link", "← " + (ev.gen ? "Home" : ev.name)); back.onclick = function () { if (ev.gen) go("home"); else go("event", ev.id); };
+  app.appendChild(back);
+  app.appendChild(el("h1", "", ev.gen ? "💬 Chat generale" : "💬 Chat dell’evento"));
+  app.appendChild(el("div", "chatl"));
+  var bar = el("div", "chatbar");
+  var prev = el("div", "chatph"); bar.appendChild(prev);
+  var row = el("div", "chatin");
+  var pb = el("button", "chatbtn", "📷"); pb.type = "button"; pb.setAttribute("aria-label", "Aggiungi una foto");
+  var ta = el("textarea"); ta.id = "chattxt"; ta.rows = 1; ta.maxLength = CHAT_MAX; ta.placeholder = "Scrivi agli altri pescatori…"; ta.setAttribute("aria-label", "Messaggio");
+  var sb = el("button", "chatbtn send", "➤"); sb.type = "button"; sb.setAttribute("aria-label", "Invia");
+  var err = el("div", "chaterr"); err.setAttribute("role", "status");
+  function drawPh() {
+    prev.innerHTML = "";
+    if (!CHAT.ph) { prev.hidden = true; return; }
+    prev.hidden = false;
+    var im = el("img"); im.src = CHAT.ph.th; im.alt = "Foto da inviare"; prev.appendChild(im);
+    prev.appendChild(el("span", "", "Foto pronta"));
+    var x = el("button", "chatdel", "Togli"); x.type = "button"; x.onclick = function () { CHAT.ph = null; drawPh(); }; prev.appendChild(x);
+  }
+  pb.onclick = function () {
+    pickImage(function (f) {
+      err.textContent = "Preparo la foto…";
+      photoProcess(f).then(function (ph) { CHAT.ph = ph; err.textContent = ""; drawPh(); })
+        .catch(function () { err.textContent = "Questa immagine non si apre. Provane un’altra."; });
+    }, false);
+  };
+  sb.onclick = function () {
+    if (!String(ta.value).trim() && !CHAT.ph) { err.textContent = "Scrivi qualcosa o aggiungi una foto."; return; }
+    if (!chatSend(ev, ta.value, CHAT.ph)) { err.textContent = "Per scrivere devi aver fatto l’accesso."; return; }
+    ta.value = ""; CHAT.ph = null; err.textContent = ""; drawPh(); CHAT.scroll = true; chatRefresh();
+  };
+  ta.oninput = function () { err.textContent = ""; ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 120) + "px"; };
+  row.appendChild(pb); row.appendChild(ta); row.appendChild(sb);
+  bar.appendChild(row); bar.appendChild(err);
+  app.appendChild(bar);
+  drawPh();
+  CHAT.scroll = true; chatRefresh();
+  if (!CHAT.timer) CHAT.timer = setInterval(function () {                 // con la chat aperta: messaggi nuovi ogni 5 secondi
+    if (view.screen !== "chat") { clearInterval(CHAT.timer); CHAT.timer = null; return; }
+    if (!document.hidden) syncNow();
+  }, 5000);
+}
+
 function renderEvent(app) {
   var ev = events.filter(function (x) { return x.id === view.id; })[0];
   if (!ev) { go("home"); return; }
@@ -1208,6 +1407,7 @@ function renderEvent(app) {
   rc.style.marginBottom = "14px";
   var cbx = ceremonyBox(ev); if (cbx) app.appendChild(cbx);                // cerimonia di chiusura (a evento finito)
   app.appendChild(rc);
+  app.appendChild(chatBox(ev));                                             // chat dell'evento, subito sotto la classifica
   app.appendChild(bookBox(ev));                                             // libro dell'evento, sotto la classifica (lo vedono tutti)
   app.appendChild(eventCupsBox(ev));                                        // coppe dell'evento (una per specie pescata)
   if (!ev.players && adm) ev.players = eventPlayers(ev);
@@ -1806,6 +2006,7 @@ function syncBuild() {
     }
   }
   ideas.forEach(function (x) { if (x && x.id) m["idea:" + x.id] = JSON.stringify(x); });
+  if (typeof CHATG !== "undefined") Object.keys(CHATG.chat).forEach(function (id) { m["chat:gen:" + id] = JSON.stringify(CHATG.chat[id]); });   // chat generale
   MIS.list.forEach(function (x) { if (x && x.id) m["mis:" + x.id] = JSON.stringify(x); });            // missioni aggiunte dagli amministratori
   Object.keys(MIS.tries).forEach(function (k) { if (MIS.tries[k]) m["mtry:" + k] = JSON.stringify(MIS.tries[k]); });   // tentativi delle missioni
   fish.forEach(function (f) {
@@ -1831,6 +2032,7 @@ function syncBuild() {
     Object.keys(ev.steps || {}).forEach(function (d) { Object.keys(ev.steps[d] || {}).forEach(function (n) { m["step:" + ev.id + ":" + d + ":" + n] = JSON.stringify({ n: ev.steps[d][n] }); }); });
     Object.keys(ev.duels || {}).forEach(function (d) { (ev.duels[d] || []).forEach(function (du) { if (du.id) m["duel:" + ev.id + ":" + d + ":" + du.id] = JSON.stringify(du); }); });
     Object.keys(ev.book || {}).forEach(function (id) { m["ntf:" + ev.id + ":" + id] = JSON.stringify(ev.book[id]); });   // libro dell'evento (lo scrive solo lo script)
+    Object.keys(ev.chat || {}).forEach(function (id) { m["chat:" + ev.id + ":" + id] = JSON.stringify(ev.chat[id]); });   // chat dell'evento
   });
   return m;
 }
@@ -1907,12 +2109,23 @@ function syncPut(r) {
     if (v.ceremony) ev.ceremony = v.ceremony; else delete ev.ceremony;
     return;
   }
+  if (t === "chat" && p[1] === "gen") {                 // chat generale: chat:gen:id
+    if (typeof CHATG === "undefined") return;
+    if (r.d) delete CHATG.chat[p[2]]; else CHATG.chat[p[2]] = v;
+    lsSave(K_CHATG, CHATG.chat);
+    return;
+  }
   var ev2 = events.filter(function (e) { return e.id === p[1]; })[0];
   if (!ev2) return;
   if (t === "ntf") {                                   // libro dell'evento: ntf:evento:id (l'id pu\u00f2 contenere i due punti)
     if (!ev2.book) ev2.book = {};
     var nid = p.slice(2).join(":");
     if (r.d) delete ev2.book[nid]; else ev2.book[nid] = v;
+    return;
+  }
+  if (t === "chat") {                                  // chat dell'evento: chat:evento:id
+    if (!ev2.chat) ev2.chat = {};
+    if (r.d) delete ev2.chat[p[2]]; else ev2.chat[p[2]] = v;
     return;
   }
   var d = p[2];
@@ -1946,7 +2159,7 @@ function syncPut(r) {
 }
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
-  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12 };
+  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13 };
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
     return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
@@ -1979,6 +2192,7 @@ function setSyncStatus(st, msg) {
 function syncRefreshUI(applied) {
   if (applied) SYNC.renderPending = true;
   if (!SYNC.renderPending) return;
+  if (view.screen === "chat" && document.querySelector(".chatl")) { SYNC.renderPending = false; chatRefresh(); return; }   // chat aperta: solo i messaggi, chi scrive non perde il testo
   var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
   var busy = typing || document.querySelector(".panel:not([hidden])") || view.screen === "new" || view.screen === "fish" || (view.screen === "profile" && profEdit) || document.querySelector(".ideanim");   // anche durante la scatola dei vermi
   if (busy) return;
@@ -2014,7 +2228,7 @@ function syncNow() {
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
   function pending() {
-    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12 };
+    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13 };
     Object.keys(meta.recs).forEach(function (k) {
       var r = meta.recs[k];
       if (!r.sent) out.push(r.d ? { k: k, u: r.u, d: 1 } : { k: k, u: r.u, d: 0, v: cur[k] });
@@ -2415,8 +2629,8 @@ function photoUploadPending() {
     (items || []).forEach(function (it) {
       chain = chain.then(function () {
         if (/^(fish|face|big):/.test(it.id)) return photoUploadOwn(cfg, it);
-        var f = findCatch(it.id);
-        if (!f || !f.c.photo) return qDel(it.id);                 // la cattura non esiste più
+        var f = findCatch(it.id) || findChat(it.id);                  // cattura o messaggio della chat
+        if (!f || !f.c.photo) return qDel(it.id);                 // la cattura (o il messaggio) non esiste più
         return photoPost(cfg, { action: "upload", name: it.name, mime: "image/jpeg", data: String(it.data).split(",")[1] })
           .then(function (resp) {
             if (!resp.id) throw new Error(SCRIPT_OLD);             // risposta di uno script vecchio: la foto NON è stata salvata
@@ -2781,7 +2995,7 @@ function notifFlush() {
   var chain = Promise.resolve();
   q.forEach(function (n) {
     chain = chain.then(function () {
-      return photoPost(cfg, { action: "notify", id: n.id, ev: n.ev, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: n.url || "./" })
+      return photoPost(cfg, { action: "notify", id: n.id, ev: n.ev, chat: n.chat, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: n.url || "./" })
         .then(function () { lsSet(K_NQ, (lsGet(K_NQ) || []).filter(function (x) { return x.id !== n.id; })); })
         .catch(function () {});                                     // resta in coda e si riprova
     });
@@ -4701,7 +4915,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.28.10";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.30.10";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -4812,16 +5026,24 @@ function rulesData() {
       "Se l\u2019app \u00e8 aperta quando arriva una notifica, suona la frizione di un mulinello che sfriziona (si spegne nel riquadro Notifiche push). Con l\u2019app chiusa suona il telefono come per tutte le notifiche."
     ]],
     ["\ud83d\udcd6 Libro dell\u2019evento", [
-      "Nella pagina dell\u2019evento, sotto la classifica, c\u2019\u00e8 una scatola di esche: toccandola si apre. Lo vedono tutti.",
+      "Nella pagina dell\u2019evento, sotto la classifica e la chat, c\u2019\u00e8 una scatola di esche: toccandola si apre. Lo vedono tutti.",
       "Dentro c\u2019\u00e8 un\u2019esca per ogni notifica e ogni biscotto della fortuna dell\u2019evento, divise per giorno e in ordine di orario. Toccando un\u2019esca si legge cosa diceva.",
       "Mosca secca: catture, vigilia e messaggi degli amministratori. Streamer: sorpassi, duelli e cambio coppie. Ninfa: biscotti della fortuna e avvisi delle penitenze.",
       "Le catture stanno sotto il giorno e l\u2019ora in cui sono state registrate, anche se la notifica \u00e8 partita dopo (senza rete): nel dettaglio c\u2019\u00e8 scritto quando \u00e8 partita.",
       "Ci finiscono anche le notifiche personali (sorpassi, vigilia), con scritto a chi erano dirette. I pallini arancioni segnano le esche arrivate dall\u2019ultima volta che hai aperto la scatola.",
       "Le notifiche si salvano dalla versione 3.14.3 in poi: quelle partite prima non ci sono (i biscotti s\u00ec, tutti). Il libro non cambia i punti: \u00e8 la memoria storica, non il giudice."
     ]],
+    ["\ud83d\udcac Chat dell\u2019evento", [
+      "Ogni evento ha la sua chat, subito sotto la classifica: la leggono e ci scrivono tutti, durante l\u2019evento e anche dopo (gli sfott\u00f2 non vanno in prescrizione).",
+      "C\u2019\u00e8 anche la \ud83d\udcac Chat generale nella Home, subito dopo gli eventi, per tutto quello che non riguarda un evento: funziona allo stesso modo, con le stesse regole qui sotto.",
+      "Si mandano testo (fino a " + CHAT_MAX + " caratteri), emoji e foto. Le foto si vedono piccole nel messaggio e intere toccandole; quella intera viene salvata su Drive, come le foto delle catture. Senza rete il messaggio parte appena torna.",
+      "Il riquadro nella pagina dell\u2019evento mostra gli ultimi messaggi e quanti sono quelli nuovi da leggere su questo telefono.",
+      "Notifiche: quando qualcuno scrive, gli altri ricevono \u00abNuovi messaggi nella chat di \u2026\u00bb, al massimo una ogni 10 minuti per chat. Chi scrive non la riceve. Toccandola si apre la chat.",
+      "Ognuno pu\u00f2 eliminare i propri messaggi; gli amministratori anche quelli degli altri. Un messaggio eliminato sparisce per tutti. I messaggi della chat non finiscono nel Libro dell\u2019evento e non danno punti."
+    ]],
     ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
-      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, apertura della cerimonia di chiusura, convalida e aggiunta delle missioni, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare e nomi da togliere dai consigli.",
-      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, le proprie missioni, i consigli (firmati con il proprio nome; quelli vecchi senza nome si possono rivendicare con \u00ab\u00c8 mia!\u00bb).",
+      "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, apertura della cerimonia di chiusura, convalida e aggiunta delle missioni, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare e nomi da togliere dai consigli, messaggi della chat da eliminare (anche quelli degli altri).",
+      "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, le proprie missioni, i consigli (firmati con il proprio nome; quelli vecchi senza nome si possono rivendicare con \u00ab\u00c8 mia!\u00bb), i messaggi nella chat generale e in quella di ogni evento (e l\u2019eliminazione dei propri).",
       "Gli amministratori possono anche annullare un duello."
     ]]
   ];
@@ -5546,8 +5768,14 @@ try {                                                                   // bisco
     ckq.delete("ck"); ckq.delete("a");
     history.replaceState(null, "", location.pathname + (ckq.toString() ? "?" + ckq.toString() : "") + location.hash);
   }
+  if (ckq.get("chat")) {                                                // chat aperta da una notifica
+    view = { screen: "chat", id: ckq.get("chat") };
+    ckq.delete("chat");
+    history.replaceState(null, "", location.pathname + (ckq.toString() ? "?" + ckq.toString() : "") + location.hash);
+  }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", function (e) {
     if (e.data && e.data.type === "ck" && e.data.ck) { CKP = { ck: e.data.ck, a: e.data.a || "" }; render(); }
+    if (e.data && e.data.type === "chat" && e.data.ev && chatEv(e.data.ev)) go("chat", e.data.ev);   // app già aperta
     if (e.data && e.data.type === "reel") reelOnPush();                   // notifica arrivata con l'app aperta: mulinello
   });
 } catch (e) {}

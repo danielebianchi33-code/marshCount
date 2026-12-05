@@ -1,6 +1,6 @@
 // MarshCount - service worker: tiene l'app disponibile senza connessione e mostra le notifiche push.
 // Se pubblichi una nuova versione dei file, cambia il numero qui sotto.
-const CACHE = "marshcount-v75";
+const CACHE = "marshcount-v77";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -66,6 +66,8 @@ self.addEventListener("notificationclick", (e) => {
       for (const c of list) {
         if ("focus" in c) {
           if (nd.ck) c.postMessage({ type: "ck", ck: nd.ck, a: act });          // app già aperta: le diciamo quale biscotto e cosa fare
+          const cm = /[?&]chat=([^&]+)/.exec(url);                          // notifica della chat: l'app già aperta apre la chat
+          if (cm) c.postMessage({ type: "chat", ev: decodeURIComponent(cm[1]) });
           return c.focus();
         }
       }
