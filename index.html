@@ -3011,10 +3011,10 @@ function ideasBox() {
   det.addEventListener("toggle", function () { IDEAS.open = det.open; });
   var openN = ideas.filter(function (x) { return !x.done; }).length;
   det.appendChild(el("summary", "", "\ud83d\udca1 Consigli per migliorare l\u2019app" + (openN ? " (" + openN + ")" : "")));
-  det.appendChild(el("p", "note", "Qualcosa che non ti torna o che vorresti? Scrivilo qui: lo vedono tutti, con il tuo nome, e chi lo sistema lo spunta."));
+  det.appendChild(el("p", "note", "Qualcosa che non ti torna o che vorresti? Scrivilo qui."));
   if (!syncCfg()) det.appendChild(el("p", "note", "Attenzione: senza il collegamento al foglio (riquadro Sincronizzazione) il consiglio resta solo su questo telefono."));
   var ta = el("textarea", "bio"); ta.id = "ideatxt"; ta.maxLength = 500; ta.style.minHeight = "90px";
-  ta.setAttribute("aria-label", "Il tuo consiglio"); ta.placeholder = "Cosa cambieresti? Dillo senza girarci intorno\u2026";
+  ta.setAttribute("aria-label", "Il tuo consiglio"); ta.placeholder = "Ad esempio: Mettere un contatore delle mosche perse nei rami";
   var bt = el("button", "btn small", "Salva consiglio"); bt.type = "button";
   var st = el("div", "ok"); st.setAttribute("role", "status");
   function showMsg() {
@@ -4701,7 +4701,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.28.9";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.28.10";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
