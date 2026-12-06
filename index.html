@@ -1012,9 +1012,158 @@ var LEGG_MARSC = [
   "Il marscione teme due cose: la mosca giusta e l\u2019appetito di Luca il Gigante.",
   "Sei pescatori, un marscione, uno specialino. Indovina chi.",
   "Le cronache narrano di un gigante buono e di luganighe senza fine.",
-  "Che la caccia al marscione abbia inizio: Luca il Gigante porta il pranzo."
+  "Che la caccia al marscione abbia inizio: Luca il Gigante porta il pranzo.",
+  // Lago dei Gabbiani (aneddoti del gruppo)
+  "Al Lago dei Gabbiani Luca il Gigante arriva in scooter con i rifornimenti, e la giornata è salva.",
+  "Panino alla salamella con peperoni e cipolle: l'unica esca che al Lago dei Gabbiani non fallisce mai.",
+  "Lago dei Gabbiani, regola numero uno: guarda bene cosa galleggia prima di guadare.",
+  "Peperoni oggi, fuoco domani: al Lago dei Gabbiani lo sanno tutti, ma nessuno rinuncia al bis.",
+  "Formaggini, salamelle e un marscione all'orizzonte: il menu completo del Lago dei Gabbiani.",
+  "Al Lago dei Gabbiani qualcosa galleggia. E non è un marscione.",
+  "Salamella, peperoni e cipolle: al Lago dei Gabbiani, il giorno dopo si cammina piano e ci si siede con cautela.",
+  "Luca il Gigante sullo scooter carico di formaggini: il Lago dei Gabbiani ha il suo eroe.",
+  "Al Lago dei Gabbiani si arrossano gli occhi per il sole, e qualcos'altro per i peperoni."
 ];
-var LEGG_M = null;                                                          // frase marscione scelta (-1 = frase normale, null = da decidere)
+// Frasi degli aneddoti del gruppo (archivio nel progetto, claude/aneddoti.md): [testo, protagonisti separati da virgola; vuoto = frase di gruppo]
+// Le personali escono anche nelle catture e nei biscotti del protagonista; tutte escono sotto il banner.
+var ANED = [
+  ["Prima regola del Québec: controlla la benzina. Seconda regola: se non l'hai fatto, Vomi ti aspetta.", "Jonny"],
+  ["Jonny ha viaggiato a 100 all'ora attaccato a un camion. Il frigo, invece, stava seduto comodo.", "Jonny"],
+  ["Taxi Vomi: niente sedili, tanta aria fresca. Chiedere a Jonny.", "Jonny"],
+  ["In Québec le anatre hanno trovato un rivale: Chris e i suoi gommini.", "Chris"],
+  ["Il motel aveva le pareti di carta velina. Chris aveva un repertorio da concerto.", "Chris"],
+  ["Dani è caduto nel fiume e ne è uscito con 10 litri d'acqua nei waders. Le trote lo considerano un collega.", "Dani"],
+  ["Teo ha trovato il biglietto vuoto nel peggior all-you-can-eat d'America. Il destino, quel giorno, non aveva fame.", "Teo"],
+  ["DaDo ha preso un avannotto a mosca. Le misure ufficiali dicono «da leggenda».", "DaDo"],
+  ["Tre giorni di cappotto, anche nel laghetto per famiglie: Gabo e Teo hanno fatto ridere pure i bambini.", "Gabo,Teo"],
+  ["Il menu lo sceglieva Teo, le conseguenze le pagava DaDo. E tutti quelli sottovento.", "Teo,DaDo"],
+  ["In Lapponia le zanzare cercavano Chris. Hanno trovato un apicoltore.", "Chris"],
+  ["Cucina di Teo: insaccati misteriosi e patate al carbone. Stelle Michelin: nessuna. Estintori: due.", "Teo"],
+  ["A Gabo avevano chiesto di asciugare le pentole. Il piano cottura ne porta ancora i segni.", "Gabo"],
+  ["Dani ha cercato la canna al posteggio per mezz'ora. Era nel fodero. Lenti da 2 franchi, risultati da 2 franchi.", "Dani"],
+  ["Lapponia, bollettino di Dani: una canna rotta e una dignità da ricomporre.", "Dani"],
+  ["Teo si è tirato uno streamer in testa. Finalmente qualcosa ha abboccato.", "Teo"],
+  ["Teo dorme ovunque: in macchina, al fiume, in piedi. Le trote lo trovano rilassante.", "Teo"],
+  ["Gli scarponi di Chris erano del 1843. Si sono rotti mentre stava fermo. Premio treccine e stüpidèra.", "Chris"],
+  ["Gabo voleva ubriacarsi in Lapponia, ma tutto conteneva glutine. Stomachino delicato, sete eterna.", "Gabo"],
+  ["La ranetta mangiata dal luccio: l'esca che ha fatto godere tutti come ricci. TOP (water).", ""],
+  ["Al Mittagsee le trote erano tante e affamate. DaDo è riuscito a fare cappotto lo stesso. Talento puro.", "DaDo"],
+  ["Metodo Teo per il Mittagsee: se non riesci a fargliela mangiare, la arpioni. Brevetto in corso.", "Teo"],
+  ["Al Mittagsee c'era una sola trota con la spina bifida. Qualcuno di noi l'ha già presa. Non facciamo nomi.", ""],
+  ["Jonny contava le trote a colpi di ovetti, DaDo intanto si preparava. Poi è arrivata l'iridea col topolino e il conteggio è finito lì.", "Jonny,DaDo"],
+  ["Pesca, carnesecca e divin porcello: la ricetta della felicità secondo Teo.", "Teo"],
+  ["Gabo cerca corna di cervo nel bosco. Le trote ringraziano per la pausa.", "Gabo"],
+  ["DaDo torna dal fiume con tre sacchetti di aglio orsino e zero pinne. Il risotto è salvo, la classifica no.", "DaDo"],
+  ["Dani si calamita gli occhiali davanti: finalmente vede la mosca. Il pesce, ancora no.", "Dani"],
+  ["Gabo al fiume in tenuta tecnica Disney. Le trote non sanno se scappare o chiedergli un autografo.", "Gabo"],
+  ["Jonny controlla tutto: mosche, nodi, meteo. La benzina no, quella è roba da principianti.", "Jonny"],
+  ["Jonny ha fatto più chilometri attaccato a un camion che in barca. E molto più veloce.", "Jonny"],
+  ["Nel taxi di Vomi il frigo viaggiava seduto. Jonny no. Gerarchie del Québec.", "Jonny"],
+  ["Jonny prima di salpare: «Benzina?» «Ma sì, ce n'è.» Ultime parole famose.", "Jonny"],
+  ["Recensione di Jonny per Taxi Vomi: «Ventilazione eccellente, cinture non pervenute».", "Jonny"],
+  ["Jonny conta le trote a colpi di ovetti. Poi arriva DaDo col topolino e gli rovina la matematica.", "Jonny"],
+  ["A 100 all'ora attaccato al camion di un ubriaco, Jonny ha visto la morte in faccia. Lei gli ha chiesto un passaggio.", "Jonny"],
+  ["Jonny e il serbatoio vuoto: una storia d'amore nata in Québec.", "Jonny"],
+  ["Se senti un motore che tossisce in mezzo al lago, non girarti: al timone c'è Jonny.", "Jonny"],
+  ["Tre uomini in barca, zero benzina, un lago enorme. Non è un film: è il Québec.", "Jonny,Teo,Chris"],
+  ["Jonny ha imparato la lezione: ora controlla sempre la benzina. Della macchina degli altri.", "Jonny"],
+  ["I capelli di Jonny non si sono ancora ripresi dal viaggio sul camion di Vomi.", "Jonny"],
+  ["Chris lascia tracce ovunque passi. E non parliamo di impronte.", "Chris"],
+  ["Gommini e birre colorate: la dieta di Chris. Il risultato: un'anatra in libertà.", "Chris"],
+  ["Le anatre del Québec hanno chiesto i diritti d'autore a Chris.", "Chris"],
+  ["Il motel aveva le pareti di carta velina. Chris le ha usate come cassa di risonanza.", "Chris"],
+  ["Chris in Lapponia: retina, guanti, cappuccio. Le zanzare si sono arrese, le api gli hanno chiesto il numero.", "Chris"],
+  ["Gli scarponi di Chris erano sopravvissuti a due guerre mondiali. Chris li ha finiti stando fermo.", "Chris"],
+  ["Chris si chiede ancora perché i suoi scarponi del 1843 si siano rotti. Gli scarponi si chiedono come abbiano resistito tanto.", "Chris"],
+  ["Premio treccine e stüpidèra: Chris lo tiene sul comodino, accanto ai gommini.", "Chris"],
+  ["Se trovi una cacca d'anatra sul sentiero, guardala bene: potrebbe essere firmata Chris.", "Chris"],
+  ["Chris beve birre rosa al lampone e poi si lamenta dello stomaco. Il mistero più grande della pesca.", "Chris"],
+  ["Chris non spaventa i pesci col lancio. Li spaventa con quello che succede dopo pranzo.", "Chris"],
+  ["Chris vestito da apicoltore in Lapponia: le zanzare non l'hanno punto, le battute del gruppo sì.", "Chris"],
+  ["Notizie dal motel: Chris ha fatto il suo concerto notturno. Nessuno ha chiesto il bis.", "Chris"],
+  ["Regola di Chris: niente birra, se non è di un colore che in natura non esiste.", "Chris"],
+  ["Dentro il fiume, fuori dal fiume, 10 litri nei waders: il triathlon di Dani in Québec.", "Dani"],
+  ["Dani non è caduto nel fiume: ha fatto un sopralluogo subacqueo.", "Dani"],
+  ["Dani cerca la canna al posteggio. La canna è nel fodero e se la ride.", "Dani"],
+  ["Le lenti di Dani costano 2 franchi. E si vede.", "Dani"],
+  ["Dani ha rotto una canna in Lapponia. Lei ha ringraziato: era stanca di farsi dimenticare.", "Dani"],
+  ["Con gli occhiali calamitati davanti, Dani sembra un saldatore in pausa pranzo.", "Dani"],
+  ["Dani ha svuotato i waders: 10 litri d'acqua, due sassi e un temolo molto confuso.", "Dani"],
+  ["Per Dani l'età avanza e la vista indietreggia. La canna, intanto, resta dov'è.", "Dani"],
+  ["Dani ha le doti atletiche di uno stambecco. Purtroppo anche la mira.", "Dani"],
+  ["Dani sopravvive a un fiume in piena, ma non a un fodero chiuso.", "Dani"],
+  ["Non è stata la vacanza di Dani. E nemmeno quella della sua canna.", "Dani"],
+  ["Dani vede benissimo da vicino e da lontano. In mezzo c'è la sua canna.", "Dani"],
+  ["Dani è uscito dal fiume con 10 litri nei waders e il sorriso intatto. Il fiume ha perso la sfida.", "Dani"],
+  ["Teo ha trovato l'unico biglietto vuoto del Nord America. Nemmeno il destino sapeva cosa dirgli.", "Teo"],
+  ["Teo dorme in macchina, al fiume, a tavola. Una volta anche durante una ferrata.", "Teo"],
+  ["Teo si è tirato uno streamer in testa: la cattura più grossa della vacanza.", "Teo"],
+  ["Menu Teo: insaccato misterioso, patata carbonizzata e una grappa per dimenticare.", "Teo"],
+  ["Teo è l'unico capace di addormentarsi con uno streamer ancora in testa.", "Teo"],
+  ["Teo sceglie i ristoranti come le mosche: a caso e con risultati discutibili.", "Teo"],
+  ["Il cibo per Teo: se è grasso, salato e affumicato, è amore.", "Teo"],
+  ["Carnesecca, divin porcello e un fiume: per Teo il paradiso non ha bisogno di pesci.", "Teo"],
+  ["Al Mittagsee Teo ha preso in considerazione l'arpione. Le trote un avvocato.", "Teo"],
+  ["Tre giorni di cappotto, anche nel laghetto per famiglie. Teo: «I bambini avevano le esche migliori».", "Teo"],
+  ["Se cerchi Teo, guarda dove c'è un posto per sdraiarsi: è lì che russa.", "Teo"],
+  ["Teo non pesca: medita a occhi chiusi. E a bocca aperta.", "Teo"],
+  ["Il colesterolo di Teo ha un suo canale YouTube.", "Teo"],
+  ["Teo cucina alla brace. La brace vince sempre.", "Teo"],
+  ["Il menu lo sceglie Teo, il conto lo paga DaDo. In bagno.", "Teo,DaDo"],
+  ["Teo con lo streamer in testa: finalmente un'esca che non si perde nei rami.", "Teo"],
+  ["DaDo ha preso un avannotto a mosca e lo racconta come se fosse un salmone.", "DaDo"],
+  ["DaDo riesce a fare cappotto anche dove i pesci si buttano da soli nel guadino.", "DaDo"],
+  ["L'iridea col topolino di DaDo è la più grande del Mittagsee. DaDo lo ricorda a tutti. Ogni giorno.", "DaDo"],
+  ["DaDo torna dal fiume col sacchetto pieno: di aglio orsino. Il pesce l'ha visto solo sul menu.", "DaDo"],
+  ["Dopo una settimana di cibo nordamericano, DaDo è diventato un'arma chimica.", "DaDo"],
+  ["DaDo torna a casa con il profumo dell'aglio orsino e la puzza del cappotto.", "DaDo"],
+  ["In macchina con DaDo dopo il buffet americano: finestrini giù, anche a meno venti.", "DaDo"],
+  ["DaDo e l'avannotto: una storia di passione, di tecnica e di lente d'ingrandimento.", "DaDo"],
+  ["Pesto d'aglio orsino alla DaDo: l'unico piatto con zero pinne garantite.", "DaDo"],
+  ["DaDo ha una tecnica segreta per il cappotto: funziona in tutti i laghi del mondo.", "DaDo"],
+  ["Al buffet DaDo ha fatto il pieno. Il motel ha fatto il conto.", "DaDo"],
+  ["Il topolino di DaDo ha preso un pesce più grosso dell'ego del suo padrone. Caso unico.", "DaDo"],
+  ["Gabo doveva solo asciugare le pentole. Il piano cottura non è più lo stesso.", "Gabo"],
+  ["Gabo maneggia la padella di ghisa da 70 kg come un fuscello. Peccato che abbia vinto il fuscello.", "Gabo"],
+  ["Gabo voleva ubriacarsi senza glutine. In Lapponia ha bevuto acqua di fiume e lacrime.", "Gabo"],
+  ["Gabo in tenuta Disney: Topolino sul petto, Paperino sul cappello, cappotto in classifica.", "Gabo"],
+  ["Gabo cerca corna di cervo. Il cervo cerca ancora le sue.", "Gabo"],
+  ["Tre giorni di cappotto in Canada: Gabo ha esportato la specialità di casa.", "Gabo"],
+  ["Gabo ha i bicipiti di burro. Con la padella di ghisa si è visto.", "Gabo"],
+  ["Gabo e il glutine: una storia d'odio. Gabo e la birra: un amore impossibile.", "Gabo"],
+  ["Sotto con la palestra, Gabo: le pentole non si asciugano da sole e il piano cottura chiede giustizia.", "Gabo"],
+  ["Stomachino delicato, tuta tecnica di Topolino e un lancio da cowboy. Più o meno: è Gabo.", "Gabo"],
+  ["Gabo nel bosco a caccia di corna: le uniche che porta a casa sono quelle del cappotto.", "Gabo"],
+  ["Al laghetto per famiglie Gabo è stato battuto da un bambino di sei anni con un retino.", "Gabo"],
+  ["Gabo ha rotto il piano cottura in Lapponia. In Ticino tiene la padella a distanza di sicurezza.", "Gabo"],
+  ["Un pescatore in tuta Disney ha fatto cappotto. Nessuno si è stupito: era Gabo.", "Gabo"],
+  ["La ranetta mangiata dal luccio: l'unica esca che ha messo d'accordo tutto il gruppo.", ""],
+  ["In Canada abbiamo imparato tre cose: controllare la benzina, evitare i buffet e dormire coi tappi nelle orecchie.", ""],
+  ["Al Mittagsee la trota con la spina bifida l'abbiamo già presa. Il premio simpatia l'ha vinto lei.", ""],
+  ["Lapponia: zanzare grandi come passeri, padelle da 70 kg e una ranetta da leggenda.", ""],
+  ["Dopo le pareti di carta velina del Québec, il gruppo non ha più segreti.", ""],
+  ["Ogni trasferta ha i suoi eroi. La nostra soprattutto i suoi incidenti.", ""],
+  ["Canada, Lapponia, Mittagsee: abbiamo portato il cappotto in giro per il mondo.", ""],
+  ["TOP (water): la ranetta ha fatto godere tutti come ricci. Il luccio ancora di più.", ""],
+  ["In trasferta si mangia male, si dorme peggio e si ride tantissimo. Il pesce è un dettaglio.", ""],
+  ["Ci sono tre tipi di pescatori: quelli che prendono pesci, quelli che fanno cappotto, e Gabo e Teo in Canada.", ""],
+  ["Prossima trasferta: serbatoio pieno, buffet vietati e scarponi di questo secolo.", ""],
+  ["Il gruppo ha più aneddoti che pesci. E va benissimo così.", ""]
+];
+// Lago dei Gabbiani, personali: solo negli eventi col marscione
+var ANED_MARSC = [
+  ["Gabo al Lago dei Gabbiani: bicipiti di burro, ma il panino lo regge con due mani.", "Gabo"],
+  ["Al Lago dei Gabbiani i bicipiti di burro di Gabo si sono sciolti al primo panino.", "Gabo"]
+];
+// frasi personali di un pescatore (con quelle del Lago dei Gabbiani se l'evento ha il marscione)
+function anedFor(who, marsc) {
+  var w = String(who || "").toLowerCase(), out = [];
+  ANED.concat(marsc ? ANED_MARSC : []).forEach(function (x) {
+    if (x[1] && x[1].toLowerCase().split(",").indexOf(w) >= 0) out.push(x[0]);
+  });
+  return out;
+}
+var LEGG_M = null;                                                          // frase scelta per il banner ("" = frase normale di LEGG, null = da decidere)
 // l'evento prevede il marscione tra i pesci?
 function evMarsc(ev) {
   return !!ev && (ev.fish || []).some(function (id) { return fish.some(function (f) { return f.id === id && /marscion/i.test(f.name || ""); }); });
@@ -1022,9 +1171,19 @@ function evMarsc(ev) {
 // c'\u00e8 oggi un evento in corso col marscione?
 function marscOn() { var t = today(); return events.some(function (ev) { return ev.start <= t && t <= ev.end && evMarsc(ev); }); }
 // testo della frase sotto il banner: una volta su tre, se c'\u00e8 un evento col marscione in corso, esce una frase dedicata
+// e una volta su tre (o una su tre di quelle che restano) una frase degli aneddoti, senza ripeterle finch\u00e9 non sono uscite tutte
 function leggTxt() {
-  if (LEGG_M === null) LEGG_M = marscOn() && Math.random() < 1 / 3 ? Math.floor(Math.random() * LEGG_MARSC.length) : -1;
-  return LEGG_M >= 0 ? LEGG_MARSC[LEGG_M] : LEGG[LEGG_I];
+  if (LEGG_M === null) {
+    var r = Math.random(), on = marscOn();
+    if (on && r < 1 / 3) {
+      var mp = LEGG_MARSC.concat(ANED_MARSC.map(function (x) { return x[0]; }));
+      LEGG_M = mp[Math.floor(Math.random() * mp.length)];
+    } else if (r < (on ? 2 / 3 : 1 / 3)) {
+      var at = ANED.map(function (x) { return x[0]; });
+      LEGG_M = notifPick("ab", at, at.map(function (x, i) { return i; }));
+    } else LEGG_M = "";
+  }
+  return LEGG_M || LEGG[LEGG_I];
 }
 function leggPick() {
   LEGG_M = null;
@@ -3167,11 +3326,18 @@ var MARSC_CATTURE = [
   "{chi} ha preso {pesce}: Luca il Gigante ha gi\u00e0 aperto il cestino delle leccornie.",
   "Grande {chi}! {pesce} a riva e luganighe con peperoni in arrivo.",
   "{chi} ha preso {pesce}, ma il titolo di specialino dell\u2019evento resta in palio.",
-  "{pesce} per {chi}! Luca il Gigante approva con la bocca piena."
+  "{pesce} per {chi}! Luca il Gigante approva con la bocca piena.",
+  // Lago dei Gabbiani (aneddoti del gruppo)
+  "{chi} ha preso {pesce}! Luca il Gigante parte in scooter a prendere i rifornimenti.",
+  "{pesce} per {chi}: si festeggia con salamella, peperoni e cipolle.",
+  "{chi} ha preso {pesce}! Luca il Gigante arriva in scooter con un formaggino come premio.",
+  "{pesce} per {chi}! Al Lago dei Gabbiani si festeggia: salamella per tutti e carta igienica per domani."
 ];
 function pushPhrase(who, fish, pts, ev) {
   if (evMarsc(ev) && Math.random() < 1 / 3)
     return notifPick("cm", MARSC_CATTURE, MARSC_CATTURE.map(function (x, i) { return i; })).replace(/\{chi\}/g, who).replace(/\{pesce\}/g, fish);
+  var an = anedFor(who, evMarsc(ev));                                     // aneddoti di chi ha pescato: una volta su tre
+  if (an.length && Math.random() < 1 / 3) return notifPick("ap:" + String(who).toLowerCase(), an, an.map(function (x, i) { return i; }));
   var c = NOTIF_DB.catture, all = c.gen.concat(c.low, c.high), n = c.gen.length, allowed = [], i;
   for (i = 0; i < n; i++) allowed.push(i);
   if (pts <= 1) for (i = 0; i < c.low.length; i++) allowed.push(n + i);
@@ -5387,7 +5553,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.40.13";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.41.13";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -5497,7 +5663,7 @@ function rulesData() {
       "I voti li d\u00e0 la giuria, cio\u00e8 gli amministratori. Non contano in classifica: contano per l\u2019onore."
     ]],
     ["\ud83d\udd14 Notifiche", [
-      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso (negli eventi col marscione, ogni tanto, la firmano lo specialino o Luca il Gigante: succede anche nei biscotti e sotto il banner). Sorpassi in classifica: a chi \u00e8 stato superato. Duelli del Guadino di sfida: inizio, ultimi minuti e risultato.",
+      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso (negli eventi col marscione, ogni tanto, la firmano lo specialino o Luca il Gigante: succede anche nei biscotti e sotto il banner). Ogni tanto la frase ricorda un\u2019impresa storica di chi ha pescato (Canada, Lapponia, Mittagsee\u2026): le stesse leggende arrivano nei suoi biscotti e sotto il banner. Sorpassi in classifica: a chi \u00e8 stato superato. Duelli del Guadino di sfida: inizio, ultimi minuti e risultato.",
       "Un sorpasso in classifica si vede anche nell\u2019app: chi viene superato e chi supera vedono le due righe scambiarsi di posto e il pesce del sorpasso che d\u00e0 una scodata in faccia al superato (una volta sola).",
       "Cambio coppie (\u201cTutti con tutti\u201d), vigilia dell\u2019evento alle 20:00, biscotti della fortuna e avvisi delle penitenze: le manda lo script, anche con l\u2019app chiusa.",
       "Messaggi scritti a mano: gli amministratori possono mandarli ai partecipanti di un evento.",
