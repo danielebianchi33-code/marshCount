@@ -284,6 +284,9 @@ select{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);bor
 /* ===== BACHECA DEI TROFEI ===== */
 .awboard{margin-top:16px}
 .card.awcups{margin-bottom:14px}
+.duelanim{position:fixed;inset:0;z-index:60;background:rgba(10,30,32,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.duelbox{width:100%;max-width:380px;background:var(--card);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.duelcap{text-align:center;transition:opacity .4s;padding:4px 0 2px}.duelcap .t{font-size:1.05rem}.duelcap .duscore{font-weight:600;margin-top:4px}
 .card.chatbox{margin-bottom:14px}.chathd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .chatnew{background:#ff6b35;color:#fff;font-size:.78rem;font-weight:600;border-radius:10px;padding:2px 8px;white-space:nowrap}
 .chatprev{font-size:.92rem;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chatprev b{font-weight:600}
@@ -881,6 +884,7 @@ function render() {
   else if (view.screen === "chat") renderChat(app);
   else renderHome(app);
   app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v " + APP_VERSION));
+  if (authGet()) duelSeenCheck();                                       // sei stato sfidato: la corsa con il guadino (una volta)
 }
 function pairsBlock(pairs) {
   var box = el("div", "pairs");
@@ -3775,6 +3779,181 @@ function duelStart(ev, d, cur, me, b) {
   return true;
 }
 var DUT = { timer: null };
+// ---------- ANIMAZIONE DEL GUADINO DI SFIDA ----------
+// Lo sfidante (con le foto piccole dei profili) rincorre lo sfidato con il guadino: lo manca una volta, poi lo prende.
+// La vede lo sfidante quando lancia la sfida e lo sfidato la prima volta che apre l'app dopo la sfida (una volta per duello, su questo telefono).
+// Con «Riduci movimento» si vede solo il messaggio finale. Si chiude toccandola o da sola.
+var K_DUELSEEN = "coppie.duello.visti.v1";
+// Fine del duello: la vedono sfidante e sfidato, una volta, a partire da 1 minuto dopo la fine (così arrivano anche i pesci segnati all'ultimo)
+// e fino a 48 ore dopo. Vince lo sfidato: taglia la rete e scappa. Vince chi ha sfidato: la fuga fallisce. Lo sfottò è sempre per chi perde.
+var DUEL_END_WAIT = 60000, DUEL_END_SHOW = 48 * 3600000, DUT_END = { timer: null }, DUEL_CATCH_MS = 1100;   // la scena di fine comincia con la presa
+var DUEL_END_FREE = ["{L}, il tuo guadino teneva quanto le tue promesse di «oggi zero cappotti».", "{L}, rete tagliata e orgoglio pure. Riprova al prossimo evento.", "{L}, con quel guadino non prendi nemmeno il raffreddore.", "{L} ha lanciato la sfida come lancia la mosca: con tanta fiducia e zero risultati.", "{L}, la prossima volta sfida qualcuno della tua categoria: i girini.", "{L}, hai appena regalato a {W} una storia da raccontare al grotto per dieci anni.", "{L}, il guadino si usa per i pesci, non per collezionare figuracce.", "{L}, perfino la rete ha preferito {W}.", "{L}, sfida accettata, sfida persa, dignità in prestito.", "{L}, era un guadino o un colabrodo?", "{L}, anche le trote della Maggia stanno ridendo. E sott’acqua si sente.", "{L}, chi di guadino ferisce, di guadino perisce.", "{L}, ti è scappato. Come tutto il resto, del resto.", "{L}, il Merlot stasera lo offri tu. È la legge del fiume.", "{L}, hai sfidato il pesce sbagliato. Anzi, il pescatore giusto.", "{L}, stavolta il cappotto te lo sei cucito da solo.", "{L}, la prossima volta porta le forbici tu. Per tagliare la corda.", "{L}, {W} ringrazia per l’allenamento.", "{L}, ottima tecnica di lancio della sfida. Pessima tecnica di tutto il resto.", "{L}, il guadino torna in cantina. Tu in fondo alla classifica."];   // vince lo sfidato ({W}), perde chi ha sfidato ({L})
+var DUEL_END_CAUGHT = ["{L}, nemmeno un cavedano si arrende così presto.", "{L}, ti sei dibattuto meno di una trota d’allevamento.", "{L}, foto di rito e poi rilascio. Per pietà.", "{L}, misura minima non raggiunta, ma ti teniamo lo stesso. Per ridere.", "{L}, hai combattuto come una sardina in scatola.", "{L}, nel guadino ci stai benissimo. Quasi meglio che sul fiume.", "{L}, la prossima volta prova a nuotare controcorrente. Almeno ci provi.", "{L}, abboccato, ferrato e salpato. Manuale.", "{L}, ti abbiamo preso con la mosca più brutta della scatola.", "{L}, sei la cattura più facile della stagione. E c’è concorrenza.", "{L}, un salmerino del Ritom avrebbe lottato di più.", "{L}, il tuo tentativo di fuga verrà proiettato al grotto. In loop.", "{L}, sei finito nel guadino come un vermone sull’amo di un verminaro.", "{L}, non scappi nemmeno con la corrente a favore.", "{L}, oggi la preda eri tu. Prendi nota.", "{L}, tranquillo: qui si rilascia tutto. Anche la tua dignità, prima o poi.", "{L}, {W} ringrazia per il pesce più grosso della giornata.", "{L}, hai la grinta di un temolo in ferie.", "{L}, ti sei dimenato quanto un’alborella annoiata.", "{L}, ultimo avvistamento: dentro un guadino, senza via d’uscita."];   // vince chi ha sfidato ({W}), perde lo sfidato ({L})
+function duelSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_DUELSEEN) || [], now = Date.now(), hit = null, endHit = null, soon = 0;
+  events.forEach(function (ev) { duelAll(ev).forEach(function (du) {
+    if (!hit && du.b === me.who && seen.indexOf(du.id) < 0 && now < duelEnd(du)) hit = du;
+    if ((du.a === me.who || du.b === me.who) && seen.indexOf("end:" + du.id) < 0) {
+      var from = duelEnd(du) + DUEL_END_WAIT;
+      if (now >= from && now < duelEnd(du) + DUEL_END_SHOW) { if (!endHit) endHit = { ev: ev, du: du }; }
+      else if (now < from && (!soon || from < soon)) soon = from;
+    }
+  }); });
+  if (soon && !DUT_END.timer) DUT_END.timer = setTimeout(function () { DUT_END.timer = null; duelSeenCheck(); }, Math.max(1000, soon - now + 500));   // la fine arriva anche con l'app ferma
+  if (hit) { seen.push(hit.id); lsSet(K_DUELSEEN, seen.slice(-50)); duelAnim(hit.a, hit.b); return; }
+  if (!endHit) return;
+  var res = duelResult(endHit.ev, endHit.du); if (!res) return;
+  seen.push("end:" + endHit.du.id); lsSet(K_DUELSEEN, seen.slice(-50));
+  var free = res.w === endHit.du.b, list = free ? DUEL_END_FREE : DUEL_END_CAUGHT;
+  var fill = function (x) { return x.replace(/\{W\}/g, res.w).replace(/\{L\}/g, res.l); };
+  var c = function (v) { return String(v).replace(".", ","); };
+  duelAnim(endHit.du.a, endHit.du.b, { free: free,
+    title: free ? res.w + " si \u00e8 liberato!" : res.w + " ha portato a riva " + res.l + "!",
+    line: fill(list[Math.floor(Math.random() * list.length)]),
+    score: "Duello finito " + c(res.w === endHit.du.a ? res.pa : res.pb) + " a " + c(res.w === endHit.du.a ? res.pb : res.pa) });
+}
+function duelAnim(a, b, end) {
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var me = authGet(), red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var NS = "http://www.w3.org/2000/svg", ov = el("div", "duelanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Guadino di sfida");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var cap = el("div", "duelcap");
+  if (end) {                                                               // fine del duello
+    cap.appendChild(el("div", "t", "\ud83c\udfc6 " + end.title));
+    cap.appendChild(el("div", "note duline", end.line));
+    cap.appendChild(el("div", "note duscore", end.score));
+  } else {
+    cap.appendChild(el("div", "t", "⚔️ " + (me && me.who === b ? a + " ti ha sfidato!" : a + " ha sfidato " + b + "!")));
+    cap.appendChild(el("div", "note", DUEL_MIN + " minuti per non finire nel guadino."));
+  }
+  var done = false, t0 = null, puffs = [], lastP = 0;
+  function close() { if (done) return; done = true; ov.remove(); }
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, end ? 5000 : 3000); return; }
+  box.innerHTML = '<svg viewBox="0 0 340 190" width="100%" aria-hidden="true" style="display:block">'
+    + '<defs><clipPath id="duc-a"><circle cx="0" cy="0" r="18"/></clipPath><clipPath id="duc-h"><ellipse cx="0" cy="0" rx="14" ry="18"/></clipPath></defs>'
+    + '<rect x="0" y="150" width="340" height="40" fill="#cfe6c4"/><path d="M0 166 Q85 160 170 167 T340 164 V190 H0Z" fill="#8fc3d6"/>'
+    + '<path d="M0 172 Q85 168 170 173 T340 171" fill="none" stroke="#bfe0ea" stroke-width="1.5"/>'
+    + '<g fill="#b8b2a2"><ellipse cx="40" cy="156" rx="6" ry="2.5"/><ellipse cx="150" cy="154" rx="5" ry="2"/><ellipse cx="260" cy="157" rx="7" ry="2.5"/></g>'
+    + '<g stroke="#6f9f5a" stroke-width="1.5" stroke-linecap="round"><path d="M20 150 l-2 -8 M24 150 l1 -9 M300 150 l-2 -7 M304 150 l2 -9 M110 150 l0 -6"/></g>'
+    + '<g class="du-dust"></g><g class="du-a"></g><g class="du-b"></g><g class="du-net"></g>'
+    + '<g class="du-sc"></g><g class="du-lbl" opacity="0"><rect x="0" y="0" width="76" height="24" rx="12" fill="#fff" stroke="#e0b9a6"/><text x="38" y="16" text-anchor="middle" style="font-size:12px;font-weight:600;fill:#a2401c">Mancato!</text></g></svg>';
+  cap.style.opacity = 0; box.appendChild(cap);
+  function q(c) { return box.querySelector("." + c); }
+  function mk(t, at, p) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; }
+  function runner(g, name, shirt) {
+    var o = {};
+    o.legs = mk("g", { stroke: "#3d3a33", "stroke-width": 3.5, "stroke-linecap": "round" }, g); o.l1 = mk("line", {}, o.legs); o.l2 = mk("line", {}, o.legs);
+    o.body = mk("rect", { x: -9, y: -30, width: 18, height: 20, rx: 7, fill: shirt }, g);
+    o.head = mk("g", {}, g);
+    mk("circle", { cx: 0, cy: 0, r: 20, fill: "#e8e2d2", stroke: "#fff", "stroke-width": 2.5 }, o.head);
+    var i = state.names.indexOf(name), src = i >= 0 ? faceSrc(i) : "";
+    if (src) { var im = mk("image", { x: -18, y: -18, width: 36, height: 36, "clip-path": "url(#duc-a)", preserveAspectRatio: "xMidYMid slice" }, o.head); im.setAttribute("href", src); }
+    else { var tx = mk("text", { x: 0, y: 6, "text-anchor": "middle", style: "font-size:17px;font-weight:600;fill:#5a4a2a" }, o.head); tx.textContent = (name || "?").charAt(0).toUpperCase(); }
+    o.sweat = mk("g", { fill: "#7cc4e4", opacity: 0 }, g); mk("path", { d: "M24 -62 q3 5 0 7 q-3 -2 0 -7z" }, o.sweat); mk("path", { d: "M30 -52 q3 5 0 7 q-3 -2 0 -7z" }, o.sweat);
+    return o;
+  }
+  var A = runner(q("du-a"), a, "#1d6b6f"), B = runner(q("du-b"), b, "#c96a3a"), net = q("du-net"), lbl = q("du-lbl"), dust = q("du-dust");
+  var handle = mk("line", { stroke: "#7a5230", "stroke-width": 3.5, "stroke-linecap": "round" }, net), hoop = mk("g", {}, net);
+  var mesh = mk("g", { "clip-path": "url(#duc-h)", stroke: "#8a8f86", "stroke-width": 0.8 }, hoop);
+  for (var k = -30; k <= 30; k += 6) { mk("line", { x1: k, y1: -30, x2: k + 20, y2: 30 }, mesh); mk("line", { x1: k, y1: -30, x2: k - 20, y2: 30 }, mesh); }
+  mk("ellipse", { cx: 0, cy: 0, rx: 14, ry: 18, fill: "none", stroke: "#2f5d50", "stroke-width": 3 }, hoop);
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = cl(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function seg(t, x, y) { return ease((t - x) / (y - x)); }
+  function pose(o, x, y, ph, run) {
+    var sn = Math.sin(ph) * run, cs = Math.cos(ph) * run;
+    o.l1.setAttribute("x1", x - 3); o.l1.setAttribute("y1", y - 12); o.l1.setAttribute("x2", x - 3 + sn * 9); o.l1.setAttribute("y2", y - Math.max(0, cs) * 4);
+    o.l2.setAttribute("x1", x + 3); o.l2.setAttribute("y1", y - 12); o.l2.setAttribute("x2", x + 3 - sn * 9); o.l2.setAttribute("y2", y - Math.max(0, -cs) * 4);
+    o.body.setAttribute("transform", "translate(" + x + "," + (y - Math.abs(sn) * 2) + ") rotate(" + (8 * run) + ")");
+    o.head.setAttribute("transform", "translate(" + x + "," + (y - 50 - Math.abs(sn) * 2) + ")");
+    return { hx: x + 8, hy: y - 24 - Math.abs(sn) * 2 };
+  }
+  function puff(x, y, now) { puffs.push({ el: mk("circle", { cx: x, cy: y, r: 3, fill: "#d9d2bd" }, dust), t: now, x: x, y: y }); }
+  var lblT = lbl.querySelector("text"), scis = q("du-sc"), pieces = [].slice.call(mesh.childNodes), conf = [];
+  function legs(o, x, y, dangle) { if (!dangle) return; o.l1.setAttribute("x2", x - 5); o.l1.setAttribute("y2", y + 6); o.l2.setAttribute("x2", x + 5); o.l2.setAttribute("y2", y + 6); }
+  function lean(o, x, y, deg) { o.body.setAttribute("transform", "translate(" + x + "," + y + ") rotate(" + deg + ")"); o.head.setAttribute("transform", "translate(" + (x + deg * 0.4) + "," + (y - 50) + ")"); }
+  function scissors(x, y, op) {
+    scis.innerHTML = ""; var g = mk("g", { transform: "translate(" + x + "," + y + ")" }, scis);
+    mk("line", { x1: 0, y1: 0, x2: 16, y2: -op * 6, stroke: "#9aa3a8", "stroke-width": 2.5, "stroke-linecap": "round" }, g);
+    mk("line", { x1: 0, y1: 0, x2: 16, y2: op * 6, stroke: "#9aa3a8", "stroke-width": 2.5, "stroke-linecap": "round" }, g);
+    mk("circle", { cx: -5, cy: -4, r: 3.5, fill: "none", stroke: "#d24a2a", "stroke-width": 2 }, g); mk("circle", { cx: -5, cy: 4, r: 3.5, fill: "none", stroke: "#d24a2a", "stroke-width": 2 }, g);
+  }
+  function bubble(txt, x, y, o) { lblT.textContent = txt; lbl.setAttribute("opacity", o); lbl.setAttribute("transform", "translate(" + x + "," + y + ")"); }
+  function endFrame(now) {                                               // fine del duello: lo sfidato è già nel guadino
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, yG = 150, xA = 150, xB = 220, ph = now / 70, hx, hy, hr = 0, h;
+    if (t < DUEL_CATCH_MS) {                                             // prima la presa: breve inseguimento e colpo a segno
+      var k0 = seg(t, 0, 800), xb = 40 + 180 * k0, xa = xb - 80 + 10 * k0, run = t < 800 ? 1 : Math.max(0, 1 - (t - 800) / 250);
+      h = pose(A, xa, yG, ph, run); pose(B, xb, yG, ph + 1.3, run);
+      B.sweat.setAttribute("opacity", 0.9); B.sweat.setAttribute("transform", "translate(" + xb + "," + yG + ")");
+      var a0 = t < 650 ? -55 + Math.sin(t / 180) * 6 : -75 + 110 * seg(t, 650, 950), sc0 = 1, r0 = a0 + 90;
+      hx = h.hx + 64 * Math.cos(a0 * Math.PI / 180); hy = h.hy + 64 * Math.sin(a0 * Math.PI / 180);
+      if (t > 950) { var kc = seg(t, 950, DUEL_CATCH_MS); hx += (xb - hx) * kc; hy += (yG - 50 - hy) * kc; sc0 = 1 + 0.55 * kc; r0 = r0 * (1 - kc); }
+      handle.setAttribute("x1", h.hx); handle.setAttribute("y1", h.hy); handle.setAttribute("x2", hx); handle.setAttribute("y2", hy);
+      hoop.setAttribute("transform", "translate(" + hx + "," + hy + ") rotate(" + r0 + ") scale(" + sc0 + ")");
+      mesh.setAttribute("opacity", t > 950 ? 0.95 : 0.75);
+      if (t < 800 && now - lastP > 140) { lastP = now; puff(xa - 6, yG, now); puff(xb - 6, yG, now); }
+      puffs = puffs.filter(function (p) { var z = (now - p.t) / 500; if (z >= 1) { p.el.remove(); return false; } p.el.setAttribute("r", 3 + z * 5); p.el.setAttribute("cx", p.x - z * 10); p.el.setAttribute("cy", p.y - z * 4); p.el.setAttribute("opacity", 0.7 * (1 - z)); return true; });
+      requestAnimationFrame(endFrame); return;
+    }
+    t -= DUEL_CATCH_MS;
+    B.sweat.setAttribute("opacity", 0);
+    if (end.free) {                                                      // taglia la rete e scappa
+      var esc = seg(t, 2200, 3600), bx = xB + (t < 600 ? Math.sin(t / 50) * 3 : 0) + esc * 170, jump = t > 2200 ? Math.abs(Math.sin((t - 2200) / 180)) * 18 : 0, fallA = t > 2300 ? seg(t, 2300, 2700) : 0;
+      h = pose(A, xA - fallA * 6, yG + fallA * 8, ph, 0); lean(A, xA - fallA * 6, yG + fallA * 8, -25 * fallA);
+      pose(B, bx, yG - jump, ph + 1.3, t > 2200 ? 1 : 0.2);
+      if (t > 500 && t < 1500) scissors(xB + 22, yG - 58, (Math.sin((t - 500) / 110) + 1) / 2); else scis.innerHTML = "";
+      if (t <= 1500) { hx = xB; hy = yG - 50; mesh.setAttribute("opacity", 0.95); }
+      else {
+        var k = (t - 1500) / 900;
+        pieces.forEach(function (p, i) { p.setAttribute("transform", "translate(" + ((i % 5 - 2) * 4 * k) + "," + (k * k * 90 + (i % 3) * k * 10) + ") rotate(" + ((i % 2 ? 1 : -1) * k * 40) + ")"); });
+        mesh.setAttribute("opacity", cl(1 - k));
+        var fall = seg(t, 1500, 2100); hx = xB - fall * 30; hy = yG - 50 + fall * 42; hr = fall * 70;
+      }
+      handle.setAttribute("x1", h.hx); handle.setAttribute("y1", h.hy + (t > 1500 ? seg(t, 1500, 2100) * 10 : 0));
+      bubble("?!", xA - 44, yG - 112, t > 2500 && t < 3700 ? Math.min(1, (t - 2500) / 150, (3700 - t) / 200) : 0);
+    } else {                                                             // la fuga fallisce
+      var pull = t < 500 ? 0 : t < 1800 ? seg(t, 500, 1300) : 1 - seg(t, 1800, 2300), lift = seg(t, 2400, 3100);
+      var bx2 = xB + pull * 45 + (t < 500 ? Math.sin(t / 50) * 3 : 0) + Math.sin(t / 60) * 2 * (t > 500 && t < 2300 ? 1 : 0), by = yG - lift * 34;
+      h = pose(A, xA - pull * 4, yG, ph, 0); lean(A, xA - pull * 4, yG, -pull * 20 - lift * 8);
+      pose(B, bx2, by, ph + 1.3, t > 500 && t < 2300 ? 1 : 0.2); legs(B, bx2, by, lift > 0.3);
+      hx = bx2; hy = by - 50;
+      handle.setAttribute("x1", h.hx); handle.setAttribute("y1", h.hy - lift * 14);
+      bubble("Aiuto!", bx2 - 4, yG - 118, t > 900 && t < 1900 ? Math.min(1, (t - 900) / 150, (1900 - t) / 200) : 0);
+      if (t > 3100 && !conf.length) for (var i = 0; i < 14; i++) conf.push(mk("rect", { x: xA + 30 + Math.random() * 80, y: 20 + Math.random() * 30, width: 4, height: 6, fill: ["#ff6b35", "#1d6b6f", "#f2c84b"][i % 3] }, dust));
+      conf.forEach(function (c) { c.setAttribute("y", +c.getAttribute("y") + 1.5); });
+    }
+    handle.setAttribute("x2", hx); handle.setAttribute("y2", hy);
+    hoop.setAttribute("transform", "translate(" + hx + "," + hy + ") rotate(" + hr + ") scale(1.55)");
+    if (t > 3500) cap.style.opacity = 1;
+    if (t < 7500) requestAnimationFrame(endFrame); else close();          // scena (circa 4,5 s) + frase da leggere, poi si chiude
+  }
+  function frame(now) {
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, yG = 150;                                          // inseguimento continuo: un colpo a vuoto, poi escono tutti e due dallo schermo
+    var xB = 30 + 450 * Math.min(1, t / 3500) + Math.sin(t / 300) * 4, jump = t > 1250 && t < 1750 ? Math.sin((t - 1250) / 500 * Math.PI) * 34 : 0;
+    var gap = t > 1150 && t < 1700 ? 60 : 80 + 12 * Math.sin(t / 400), xA = xB - gap;
+    var ph = now / 70, h = pose(A, xA, yG, ph, 1); pose(B, xB, yG - jump, ph + 1.3, 1);
+    B.sweat.setAttribute("opacity", 0.9); B.sweat.setAttribute("transform", "translate(" + xB + "," + (yG - jump) + ")");
+    var ang = t > 1300 && t < 1700 ? -70 + 120 * seg(t, 1300, 1550) - 50 * seg(t, 1550, 1700) : -55 + Math.sin(t / 180) * 6;
+    var hx = h.hx + 64 * Math.cos(ang * Math.PI / 180), hy = h.hy + 64 * Math.sin(ang * Math.PI / 180);
+    handle.setAttribute("x1", h.hx); handle.setAttribute("y1", h.hy); handle.setAttribute("x2", hx); handle.setAttribute("y2", hy);
+    hoop.setAttribute("transform", "translate(" + hx + "," + hy + ") rotate(" + (ang + 90) + ")");
+    mesh.setAttribute("opacity", 0.75);
+    lbl.setAttribute("opacity", t > 1600 && t < 2300 ? Math.min(1, (t - 1600) / 150, (2300 - t) / 200) : 0);
+    lbl.setAttribute("transform", "translate(" + Math.min(xB - 10, 250) + "," + (yG - 112) + ")");
+    if (xA < 360 && now - lastP > 140) { lastP = now; puff(xA - 6, yG, now); puff(xB - 6, yG - jump, now); }
+    puffs = puffs.filter(function (p) { var z = (now - p.t) / 500; if (z >= 1) { p.el.remove(); return false; } p.el.setAttribute("r", 3 + z * 5); p.el.setAttribute("cx", p.x - z * 10); p.el.setAttribute("cy", p.y - z * 4); p.el.setAttribute("opacity", 0.7 * (1 - z)); return true; });
+    if (t > 3200) cap.style.opacity = 1;
+    if (t < 6500) requestAnimationFrame(frame); else close();             // scena (circa 4 s) + messaggio da leggere, poi si chiude
+  }
+  requestAnimationFrame(end ? endFrame : frame);
+}
 function duelCdText(e) {
   var left = Math.max(0, Math.ceil((Number(e.dataset.end) - Date.now()) / 1000));
   e.textContent = "\u23f3 " + Math.floor(left / 60) + ":" + pad(left % 60);
@@ -4915,7 +5094,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.30.10";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.32.11";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -4978,6 +5157,8 @@ function rulesData() {
       "Chi perde cede al vincitore i punti fatti nel duello: li perde lui (e la sua squadra) e li prende il vincitore (e la sua squadra).",
       "Chi chiude il duello a zero pesci, oltre a perdere, si vede togliere i punti dei pesci presi dall\u2019avversario nel duello (anche alla sua squadra). Il vincitore non li incassa: \u00e8 solo un malus.",
       "Se a restare a zero pesci \u00e8 chi ha lanciato la sfida, paga altri " + DUEL_ZERO_PEN + " punti. Vale anche sullo 0 a 0 (che vince lo sfidato): chi sfida e non prende niente, paga.",
+      "Quando parte un duello, chi sfida vede la scena dell\u2019inseguimento con il guadino (per ora a vuoto); chi viene sfidato la vede la prima volta che apre l\u2019app dopo la sfida (una volta sola).",
+      "Alla fine del duello i due vedono come \u00e8 andata (una volta sola, da un minuto dopo la fine): lo sfidato finisce nel guadino; se vince lui taglia la rete e scappa, se vince chi ha sfidato la fuga fallisce. Con il risultato e una frase per chi ha perso.",
       "Ognuno pu\u00f2 usare il Guadino una sola volta per evento, e si pu\u00f2 essere in un solo duello alla volta. Notifiche: all\u2019inizio a tutti, " + DUEL_WARN_MIN + " minuti prima della fine ai due duellanti, e il risultato a tutti. Se dopo arrivano catture registrate senza rete durante il duello e cambiano il vincitore, a tutti arriva la correzione (fino al giorno dopo).",
       "Conta l\u2019ora in cui il pesce viene registrato nell\u2019app: chi lo segna dopo la fine del duello, lo segna fuori dal duello. L\u2019ora di una cattura non si pu\u00f2 cambiare dopo, e le catture registrate senza rete tengono la loro ora.",
       "Il Guadino va lanciato con la rete: se la sfida arriva al foglio pi\u00f9 di " + (LATE_SKEW / 60000) + " minuti dopo, il duello \u00e8 annullato e il Guadino resta da usare. L\u2019app lo dice in cima allo schermo."
@@ -5614,7 +5795,7 @@ function dayPairs(ev, d, pairs) {
               var ob = el("button", "opt", o); ob.type = "button";
               ob.onclick = function () {
                 if (!confirm("Sfidare " + o + " a duello per " + DUEL_MIN + " minuti? Il Guadino di sfida si usa una volta sola per evento.")) return;
-                if (duelStart(ev, d, cur, meNow, o)) refresh();
+                if (duelStart(ev, d, cur, meNow, o)) { refresh(); duelAnim(meNow, o); }   // la corsa con il guadino
               };
               panel.appendChild(ob);
             });
