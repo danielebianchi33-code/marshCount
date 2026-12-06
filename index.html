@@ -287,6 +287,25 @@ select{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);bor
 .duelanim{position:fixed;inset:0;z-index:60;background:rgba(10,30,32,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .duelbox{width:100%;max-width:380px;background:var(--card);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .duelcap{text-align:center;transition:opacity .4s;padding:4px 0 2px}.duelcap .t{font-size:1.05rem}.duelcap .duscore{font-weight:600;margin-top:4px}
+.catchanim{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;width:min(92vw,380px);background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.18);transition:opacity .25s}
+.castage{position:relative;width:100%;aspect-ratio:340/110}.castage svg{position:absolute;inset:0;width:100%;height:100%}
+.cafish{position:absolute;left:0;top:0;width:22%;will-change:transform}.cafish svg{display:block;width:100%;height:auto}
+.cacap{text-align:center;padding:2px 12px 10px;opacity:0;transition:opacity .3s}.cacap .t{font-size:.98rem}
+.ckanim .ckttl{text-align:center;font-weight:600;margin-bottom:2px}.ckstage svg{display:block;width:100%;height:auto;overflow:visible}
+.cktap{text-align:center;margin-top:-6px;transition:opacity .3s;animation:ckblink 1.4s ease-in-out infinite}@keyframes ckblink{50%{opacity:.45}}
+.ckslip{opacity:0;margin:-30px auto 6px;max-width:320px}.ckpaper{background:#fffaf0;border:1px solid #d9cfb8;border-radius:4px;padding:10px 14px;font-family:Georgia,serif;color:#5a3b1e;text-align:center;line-height:1.35;clip-path:inset(0 48% 0 48%);box-shadow:inset 6px 0 6px -5px rgba(0,0,0,.18),inset -6px 0 6px -5px rgba(0,0,0,.18)}
+.ovanim .ovttl{font-weight:600;margin-bottom:6px}.ovstage{position:relative;height:118px;overflow:hidden}
+.ovrow{position:absolute;left:0;right:0;height:46px;display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:0 10px;box-sizing:border-box;will-change:transform}
+.ovp{width:22px;font-weight:700}.ovrow .av.ovav{width:32px;height:32px;font-size:.8rem;border-width:2px;flex:none}.ovn{flex:1;font-weight:600}.ovt{font-weight:600}
+.ovfish{position:absolute;left:0;top:0;width:78px;z-index:3;will-change:transform}.ovfish svg{display:block;width:100%;height:auto}
+.ovpow{position:absolute;left:58px;top:40px;z-index:4;background:#ffd84a;color:#a2401c;font-weight:800;font-size:.75rem;padding:3px 7px;border-radius:10px;border:2px solid #e08a1e;transform:rotate(-12deg);opacity:0}
+.misanim .miscard{position:relative;overflow:hidden;margin:0 0 6px;padding-bottom:132px}.misanim .miscard .t{margin:4px 0 10px}
+.misbarl{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:4px}.misval{font-weight:700}
+.misbar{position:relative;height:12px;border-radius:6px;background:var(--border);overflow:hidden}.misfill{height:100%;background:#1d6b6f;border-radius:6px}
+.misgain{position:absolute;top:0;height:100%;width:0;background:#ff6b35}.misplus{position:absolute;right:16px;top:74px;font-weight:800;color:#ff6b35;opacity:0}
+.misstamp{position:absolute;left:50%;bottom:8px;width:118px;height:118px;margin-left:-59px;opacity:0;pointer-events:none}.misstamp svg{position:absolute;inset:0;width:100%;height:100%}
+.mislogo{position:absolute;left:22%;top:28%;width:56%;height:40%;background:#b22222;opacity:.85;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain}
+.misband{position:absolute;left:8%;right:8%;top:66%;transform:rotate(-12deg);background:#fff;border:2px solid #b22222;color:#b22222;font-weight:800;font-size:.68rem;letter-spacing:1px;text-align:center;border-radius:2px;padding:1px 0}
 .card.chatbox{margin-bottom:14px}.chathd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .chatnew{background:#ff6b35;color:#fff;font-size:.78rem;font-weight:600;border-radius:10px;padding:2px 8px;white-space:nowrap}
 .chatprev{font-size:.92rem;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chatprev b{font-weight:600}
@@ -885,6 +904,11 @@ function render() {
   else renderHome(app);
   app.appendChild(el("p", "foot", "\u00a9 Pess, Grapin e Capott - 2026 - v " + APP_VERSION));
   if (authGet()) duelSeenCheck();                                       // sei stato sfidato: la corsa con il guadino (una volta)
+  if (authGet() && view.screen === "event") drawSeenCheck(events.filter(function (x) { return x.id === view.id; })[0]);   // sorteggio nuovo: il vortice e l'amo (una volta)
+  if (authGet()) ckSeenCheck();                                         // biscotto della fortuna nuovo: da spezzare (una volta)
+  if (authGet()) capSeenCheck();                                        // cappotto di fine giornata: cade addosso a chi ha chiuso a zero (una volta)
+  if (authGet()) trSeenCheck();                                         // premio del giorno o coppa nuova: salta in bacheca (una volta)
+  if (authGet()) misSeenCheck();                                        // missione convalidata: il timbro e la skill che sale (una volta)
 }
 function pairsBlock(pairs) {
   var box = el("div", "pairs");
@@ -977,7 +1001,33 @@ var LEGG = [
   "Questa non è una semplice app. È il registro ufficiale delle leggende (e delle scuse)."
 ];
 var K_LEGG = "coppie.leggenda.v1";
+// Eventi col marscione: lo specialino (lo scemo del villaggio, con affetto) e Luca il Gigante (lo specialino che porta leccornie, soprattutto luganighe con peperoni)
+var LEGG_MARSC = [
+  "Si narra che Luca il Gigante abbia sfamato un intero evento con una sola griglia.",
+  "Il marscione si pesca, la luganiga si celebra: parola di Luca il Gigante.",
+  "Ogni valle ha il suo specialino. Questa ne ha sei.",
+  "Quando il marscione si avvicina, Luca il Gigante accende il fuoco.",
+  "Leggende del Ticino: il marscione, lo specialino e le luganighe con peperoni.",
+  "Dove passa Luca il Gigante, crescono i peperoni.",
+  "Il marscione teme due cose: la mosca giusta e l\u2019appetito di Luca il Gigante.",
+  "Sei pescatori, un marscione, uno specialino. Indovina chi.",
+  "Le cronache narrano di un gigante buono e di luganighe senza fine.",
+  "Che la caccia al marscione abbia inizio: Luca il Gigante porta il pranzo."
+];
+var LEGG_M = null;                                                          // frase marscione scelta (-1 = frase normale, null = da decidere)
+// l'evento prevede il marscione tra i pesci?
+function evMarsc(ev) {
+  return !!ev && (ev.fish || []).some(function (id) { return fish.some(function (f) { return f.id === id && /marscion/i.test(f.name || ""); }); });
+}
+// c'\u00e8 oggi un evento in corso col marscione?
+function marscOn() { var t = today(); return events.some(function (ev) { return ev.start <= t && t <= ev.end && evMarsc(ev); }); }
+// testo della frase sotto il banner: una volta su tre, se c'\u00e8 un evento col marscione in corso, esce una frase dedicata
+function leggTxt() {
+  if (LEGG_M === null) LEGG_M = marscOn() && Math.random() < 1 / 3 ? Math.floor(Math.random() * LEGG_MARSC.length) : -1;
+  return LEGG_M >= 0 ? LEGG_MARSC[LEGG_M] : LEGG[LEGG_I];
+}
 function leggPick() {
+  LEGG_M = null;
   var last = lsGet(K_LEGG), i = Math.floor(Math.random() * LEGG.length);
   if (LEGG.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (LEGG.length - 1))) % LEGG.length;
   lsSet(K_LEGG, i); return i;
@@ -987,12 +1037,12 @@ var LEGG_I = leggPick();
 document.addEventListener("visibilitychange", function () {
   if (document.hidden) return;
   LEGG_I = leggPick();
-  var p = document.querySelector("p.sub.legg"); if (p) p.textContent = LEGG[LEGG_I];
+  var p = document.querySelector("p.sub.legg"); if (p) p.textContent = leggTxt();
 });
 
 function renderHome(app) {
   app.appendChild(banner());
-  app.appendChild(el("p", "sub legg", LEGG[LEGG_I]));                       // frase leggendaria (cambia all'apertura, al rientro e a ogni ritorno in Home)
+  app.appendChild(el("p", "sub legg", leggTxt()));                       // frase leggendaria (cambia all'apertura, al rientro e a ogni ritorno in Home)
   var nb = el("button", "btn main", "+ Nuovo evento"); nb.onclick = function () { go("new"); };
 
   var sec = el("div", "sec");
@@ -1368,6 +1418,102 @@ function renderChat(app) {
   }, 5000);
 }
 
+// ---------- ANIMAZIONE DEL SORTEGGIO ----------
+// Le foto dei pescatori girano in un vortice e un amo senza ardiglione le pesca gruppo per gruppo (coppie, trii, da solo).
+// Ogni sorteggio nuovo (Genera, Rigenera, Cambia coppie) lo vede ognuno una volta, la prima volta che apre l'evento dopo il sorteggio.
+// Sorteggi di giorni passati: segnati come visti senza animazione. Con «Riduci movimento»: solo l'elenco delle coppie.
+var K_DRAWSEEN = "coppie.sorteggi.visti.v1";
+var DRAW_LEGG = ["Il destino ha parlato. Le trote, invece, tacciono e tremano.", "Le coppie sono fatte: ora tocca alla leggenda.", "Nemmeno l’oracolo della Leventina avrebbe pescato meglio.", "Così ha deciso il vortice, così sarà.", "Unite dal caso, separate solo dal cappotto.", "Alleanze forgiate nell’acqua del Ticino.", "Le cronache del fiume hanno un capitolo nuovo.", "Squadre leggendarie, mosche pronte, scuse già scritte.", "Il fiume ha scelto. Discutere con il fiume non conviene.", "Le saghe nascono così: da due nomi pescati nel vortice."];   // sorteggio: frase leggendaria
+function drawKey(ev, d) {
+  var x = ev.id + "|" + d + "|" + turnsOf(ev, d).length + "|" + JSON.stringify(ev.days[d]), h = 0;
+  for (var i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0;
+  return ev.id + ":" + d + ":" + (h >>> 0).toString(36);
+}
+function drawSeenCheck(ev) {
+  if (!ev || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_DRAWSEEN) || [], td = today(), pick = null, ch = false;
+  Object.keys(ev.days || {}).sort().forEach(function (d) {
+    var g = ev.days[d]; if (!g || !g.length) return;
+    var k = drawKey(ev, d); if (seen.indexOf(k) >= 0) return;
+    seen.push(k); ch = true;
+    if (d >= td && !pick && g.some(function (x) { return x.length > 1; })) pick = d;   // il primo giorno da oggi in poi; i giorni passati no
+  });
+  if (ch) lsSet(K_DRAWSEEN, seen.slice(-120));
+  if (pick) drawAnim(ev, pick, ev.days[pick]);
+}
+function drawAnim(ev, d, groups) {
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var NS = "http://www.w3.org/2000/svg", ov = el("div", "duelanim drawanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Sorteggio delle coppie");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var pairsOnly = groups.every(function (g) { return g.length === 2; });
+  var cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", "🎲 " + (pairsOnly ? "Coppie sorteggiate!" : "Squadre sorteggiate!")));
+  cap.appendChild(el("div", "note", (d === today() ? "" : "Per " + longDate(d) + ". ") + DRAW_LEGG[Math.floor(Math.random() * DRAW_LEGG.length)]));   // frase leggendaria
+  var done = false, t0 = null;
+  function close() { if (done) return; done = true; ov.remove(); }
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  var lbl = function (g, k) { return g.length === 1 ? "Da solo" : g.length === 3 ? "Trio" : "Coppia " + (k + 1); };
+  if (red || !window.requestAnimationFrame) {
+    groups.forEach(function (g, k) { cap.appendChild(el("div", "note", lbl(g, k) + ": " + g.join(" + "))); });
+    cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, 5000); return;
+  }
+  var G = groups.length, RH = 56, Y0 = 228, H = Y0 + G * RH - 4;
+  var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 340 " + H); svg.setAttribute("width", "100%"); svg.setAttribute("aria-hidden", "true"); svg.style.display = "block";
+  box.appendChild(svg); cap.style.opacity = 0; box.appendChild(cap);
+  function mk(t, at, p) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; }
+  var defs = mk("defs", {}, svg), cp = mk("clipPath", { id: "dra-c" }, defs); mk("circle", { cx: 0, cy: 0, r: 15 }, cp);
+  mk("ellipse", { cx: 170, cy: 120, rx: 150, ry: 62, fill: "#cfe8f0" }, svg);
+  var sw = mk("g", { fill: "none", stroke: "#9fd0e0", "stroke-width": 2, "stroke-linecap": "round" }, svg), swp = [];
+  for (var i = 0; i < 4; i++) swp.push(mk("path", { opacity: 0.8 - i * 0.15 }, sw));
+  var SX = { 1: [190], 2: [150, 230], 3: [130, 200, 270] }, slots = mk("g", {}, svg);
+  groups.forEach(function (g, k) {
+    var y = Y0 + k * RH; mk("rect", { x: 30, y: y - 24, width: 280, height: RH - 6, rx: 10, fill: "#f4faf8", stroke: "#cfe3dd" }, slots);
+    var t = mk("text", { x: 44, y: y + 4, style: "font-size:11px;font-weight:600;fill:#4d6b6d" }, slots); t.textContent = lbl(g, k);
+  });
+  var avs = mk("g", {}, svg), who = [];
+  groups.forEach(function (g, k) { g.forEach(function (n, s) { who.push({ n: n, k: k, s: s, size: g.length }); }); });
+  var N = who.length;
+  who.forEach(function (a, i) {
+    a.g = mk("g", {}, avs); a.ph = i / N * Math.PI * 2; a.r = 40 + (i % 3) * 22;
+    mk("circle", { r: 17, fill: "#e8e2d2", stroke: "#fff", "stroke-width": 2.5 }, a.g);
+    var ix = state.names.indexOf(a.n), src = ix >= 0 ? faceSrc(ix) : "";
+    if (src) { var im = mk("image", { x: -15, y: -15, width: 30, height: 30, "clip-path": "url(#dra-c)", preserveAspectRatio: "xMidYMid slice" }, a.g); im.setAttribute("href", src); }
+    else { var tx = mk("text", { y: 5, "text-anchor": "middle", style: "font-size:14px;font-weight:600;fill:#5a4a2a" }, a.g); tx.textContent = a.n.charAt(0).toUpperCase(); }
+    a.nm = mk("text", { y: 30, "text-anchor": "middle", style: "font-size:11px;fill:#0c3b3f", opacity: 0 }, a.g); a.nm.textContent = a.n;
+  });
+  var hook = mk("g", {}, svg);                                                // lenza con una mosca vera (amo SENZA ardiglione, come nel Libro dell'evento)
+  mk("line", { x1: 0, y1: -260, x2: 0, y2: 0, stroke: "#6b6b6b", "stroke-width": 1.2 }, hook);
+  var FLIES = [["dry", bkDry, 8], ["nym", bkNymph, 8], ["str", bkStreamer, 6]], fl = FLIES[Math.floor(Math.random() * FLIES.length)], pal = BK_PAL[fl[0]];
+  var fly = mk("g", { "class": "drawfly drawfly-" + fl[0], transform: "rotate(90) scale(1.2) translate(" + (-fl[2]) + ",-13)" }, hook);   // appesa per l'occhiello
+  fly.innerHTML = fl[1](pal[Math.floor(Math.random() * pal.length)]).replace('<svg viewBox="0 0 64 40"', '<svg width="64" height="40" viewBox="0 0 64 40" overflow="visible"');
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = cl(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function seg(t, x, y) { return ease((t - x) / (y - x)); }
+  var START = 1500, STEP = 1050, END = START + STEP * G;
+  function frame(now) {
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, speed = 0.0032 * (1 - 0.6 * cl((t - START) / (STEP * G)));
+    swp.forEach(function (p, i) { var r0 = 14 + i * 24, rot = t * 0.004 * (1 + i * 0.2), dd = ""; for (var k = 0; k <= 40; k++) { var a = rot + k / 40 * Math.PI * 1.6, rr = r0 + k * 0.9; dd += (k ? "L" : "M") + (170 + Math.cos(a) * rr * 1.9).toFixed(1) + " " + (120 + Math.sin(a) * rr * 0.6).toFixed(1); } p.setAttribute("d", dd); });
+    who.forEach(function (a) {
+      var tp = t - (START + a.k * STEP), ang = a.ph + t * speed, x = 170 + Math.cos(ang) * a.r * 1.9, y = 120 + Math.sin(ang) * a.r * 0.62, nOp = 0;
+      var gx = 170 + (a.s - (a.size - 1) / 2) * 16;
+      if (tp > 300) { var k1 = seg(tp, 300, 500); x += (gx - x) * k1; y += (150 - y) * k1; }   // agganciati sotto la mosca
+      if (tp > 500) { x = gx; y = 150 - seg(tp, 500, 750) * 60; }
+      if (tp > 750) { var f = seg(tp, 750, 1000), tx = SX[a.size][a.s], ty = Y0 + a.k * RH - 6; x = gx + (tx - gx) * f; y = 90 + (ty - 90) * f; nOp = f; }
+      a.g.setAttribute("transform", "translate(" + x.toFixed(1) + "," + y.toFixed(1) + ")"); a.nm.setAttribute("opacity", nOp);
+    });
+    var cur = Math.floor((t - START) / STEP), tc = (t - START) - cur * STEP, hy = -40;
+    if (t > START && cur < G) { if (tc < 300) hy = -30 + seg(tc, 0, 300) * 110; else if (tc < 500) hy = 80 + Math.sin(tc / 30) * 2; else if (tc < 750) hy = 80 - seg(tc, 500, 750) * 60; else hy = 20 - seg(tc, 750, 1000) * 60; }
+    hook.setAttribute("transform", "translate(170," + hy + ")");
+    if (t > END) cap.style.opacity = 1;
+    if (t < END + 3500) requestAnimationFrame(frame); else close();         // sorteggio + coppie da leggere, poi si chiude
+  }
+  requestAnimationFrame(frame);
+}
+
 function renderEvent(app) {
   var ev = events.filter(function (x) { return x.id === view.id; })[0];
   if (!ev) { go("home"); return; }
@@ -1612,9 +1758,49 @@ function congrats(nome) {
   document.body.appendChild(d);
   setTimeout(function () { if (d.parentNode) d.remove(); }, 4500);
 }
+// Cattura registrata (solo sul telefono di chi la salva): in una striscia d'acqua in basso il pesce salta fuori con uno schizzo e rientra
+// (catturato e rilasciato), poi titolo con la specie e una frase leggendaria. Non blocca nulla e sparisce da sola.
+var CATCH_LEGG = ["Un salto così lo raccontano anche le altre trote.", "Il Ticino applaude. Con discrezione.", "Cattura onorata, rilascio da maestro.", "Il fiume prende nota: oggi si fa sul serio.", "Un altro capitolo nelle cronache del fiume.", "Le leggende non si tengono: si rilasciano, e tornano più grandi.", "Lo racconteranno al grotto. Con qualche centimetro in più.", "Un salto per il pesce, un grande passo per la classifica.", "Torna nel fiume a raccontare di te.", "La valle intera ha sentito lo schizzo."];
 function splash(name) {
-  var w = el("div", "jump"); w.appendChild(fishSvg(name)); document.body.appendChild(w);
-  setTimeout(function () { w.remove(); }, 1400);
+  var old = document.querySelector(".catchanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var w = el("div", "catchanim"); w.setAttribute("role", "status");
+  var stage = el("div", "castage"), fishEl = el("div", "cafish"); fishEl.appendChild(fishSvg(name));
+  var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 340 110"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = '<path class="ca-w1" fill="#8fc3d6"/><path class="ca-w2" fill="none" stroke="#bfe0ea" stroke-width="1.5"/><g class="ca-drops"></g><g class="ca-ring" fill="none" stroke="#e6f4f8" stroke-width="2"></g>';
+  stage.appendChild(fishEl); stage.appendChild(svg);
+  var cap = el("div", "cacap");
+  cap.appendChild(el("div", "t", "\ud83d\udc1f " + name + ": cattura e rilascio!"));
+  cap.appendChild(el("div", "note", CATCH_LEGG[Math.floor(Math.random() * CATCH_LEGG.length)]));   // frase leggendaria (non c'\u00e8 uno sconfitto)
+  if (!red) w.appendChild(stage);
+  w.appendChild(cap); document.body.appendChild(w);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; setTimeout(function () { w.remove(); }, 2500); return; }
+  var w1 = svg.querySelector(".ca-w1"), w2 = svg.querySelector(".ca-w2"), drops = svg.querySelector(".ca-drops"), ring = svg.querySelector(".ca-ring");
+  var t0 = null, ds = [], rs = [], sp1 = false, sp2 = false;
+  function mk(t, at, pnt) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); pnt.appendChild(e); return e; }
+  function burst(x, n, now) {
+    for (var i = 0; i < n; i++) { var a = -Math.PI / 2 + (Math.random() - .5) * 1.6, v = 40 + Math.random() * 50; ds.push({ el: mk("circle", { r: (2 + Math.random() * 1.8).toFixed(1), fill: "#8fc3d6" }, drops), x: x, y: 70, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: now }); }
+    rs.push({ el: mk("ellipse", { cx: x, cy: 72, rx: 4, ry: 1.5 }, ring), t: now });
+  }
+  function frame(now) {
+    if (!w.isConnected) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, sc = stage.clientWidth / 340, d = "M0 70", d2 = "";
+    for (var x = 0; x <= 340; x += 10) { var y = 70 + Math.sin(x / 28 + now / 260) * 3; d += " L" + x + " " + y.toFixed(1); d2 += (x ? " L" : "M") + x + " " + (y + 5).toFixed(1); }
+    w1.setAttribute("d", d + " L340 110 L0 110Z"); w2.setAttribute("d", d2);
+    var k = Math.min(1, Math.max(0, (t - 150) / 1100)), fx = 110 + 120 * k, fy = 82 - Math.sin(k * Math.PI) * 62;
+    fishEl.style.transform = "translate(" + (fx * sc).toFixed(1) + "px," + (fy * sc).toFixed(1) + "px) translate(-50%,-50%) rotate(" + (-50 + 100 * k).toFixed(1) + "deg)";
+    fishEl.style.opacity = t < 150 || t > 1300 ? 0 : 1;
+    if (t > 150 && !sp1) { sp1 = true; burst(112, 9, now); }
+    if (t > 1240 && !sp2) { sp2 = true; burst(230, 12, now); }
+    ds = ds.filter(function (o) { var z = (now - o.t) / 1000; if (z > 0.7) { o.el.remove(); return false; } o.el.setAttribute("cx", (o.x + o.vx * z).toFixed(1)); o.el.setAttribute("cy", (o.y + o.vy * z + 160 * z * z).toFixed(1)); o.el.setAttribute("opacity", (1 - z / 0.7).toFixed(2)); return true; });
+    rs = rs.filter(function (o) { var z = (now - o.t) / 700; if (z > 1) { o.el.remove(); return false; } o.el.setAttribute("rx", (4 + z * 26).toFixed(1)); o.el.setAttribute("ry", (1.5 + z * 4).toFixed(1)); o.el.setAttribute("opacity", (1 - z).toFixed(2)); return true; });
+    if (t > 1250) cap.style.opacity = 1;
+    if (t > 2700) w.style.opacity = 0;
+    if (t < 3000) requestAnimationFrame(frame); else w.remove();
+  }
+  requestAnimationFrame(frame);
 }
 // mosca su amo SENZA ardiglione (la punta è liscia, nessun dentino)
 var FLY = '<svg class="logo" viewBox="0 0 48 56" width="44" height="52" aria-hidden="true"><circle cx="24" cy="6" r="3.2" fill="none" stroke="#fff" stroke-width="2"/><path d="M24 9.5V32C24 50 44 50 41 30L39.5 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="17" cy="16" rx="3" ry="8" transform="rotate(-25 17 16)" fill="#ffd166"/><ellipse cx="31" cy="16" rx="3" ry="8" transform="rotate(25 31 16)" fill="#ffd166"/><ellipse cx="24" cy="20" rx="4.5" ry="8" fill="#ff6b35"/><path d="M24 28 20 40M24 28 28 40" stroke="#ffd166" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -2177,7 +2363,7 @@ function syncApply(meta, recs, detect) {
   });
   if (recs.length) { lsSet(K_EV, events); if (typeof fishStore === "function") { fishStore(); partStore(); } else { lsSet(K_FISH, fish); lsSet(K_PART, state); } lsSet(K_IDEAS, ideas); lsSet(K_MIS, MIS); }
   SYNC.applying = false;
-  if (recs.length) { try { RK.snap = rankSnapshot(); } catch (e) {} }          // i sorpassi altrui non li notifica questo telefono
+  if (recs.length) { try { var oldSnap = RK.snap; RK.snap = rankSnapshot(); if (oldSnap && typeof ovDetect === "function") ovDetect(oldSnap, RK.snap); } catch (e) {} }   // i sorpassi altrui non li notifica questo telefono (ma la scena s\u00ec, se riguarda me)
   return recs.length;
 }
 
@@ -2970,7 +3156,22 @@ function notifPick(key, list, allowed) {
   b.used.push(i); b.last = i; bag[key] = b; lsSet(K_BAG, bag);
   return list[i];
 }
-function pushPhrase(who, fish, pts) {
+// catture negli eventi col marscione: una volta su tre una frase con lo specialino o Luca il Gigante
+var MARSC_CATTURE = [
+  "{chi} ha preso {pesce}. Luca il Gigante sta gi\u00e0 accendendo la griglia per le luganighe.",
+  "{pesce} per {chi}! Lo specialino del giorno applaude dalla riva.",
+  "Notizia dal fiume: {chi} ha preso {pesce}. Luca il Gigante festeggia con i peperoni.",
+  "{chi} con {pesce} in mano sembra quasi un professionista. Quasi: lo specialino resta lui.",
+  "{pesce} catturato da {chi}. Luca il Gigante dice che vale una luganiga doppia.",
+  "Anche lo specialino del villaggio ce l\u2019ha fatta: {chi} ha preso {pesce}.",
+  "{chi} ha preso {pesce}: Luca il Gigante ha gi\u00e0 aperto il cestino delle leccornie.",
+  "Grande {chi}! {pesce} a riva e luganighe con peperoni in arrivo.",
+  "{chi} ha preso {pesce}, ma il titolo di specialino dell\u2019evento resta in palio.",
+  "{pesce} per {chi}! Luca il Gigante approva con la bocca piena."
+];
+function pushPhrase(who, fish, pts, ev) {
+  if (evMarsc(ev) && Math.random() < 1 / 3)
+    return notifPick("cm", MARSC_CATTURE, MARSC_CATTURE.map(function (x, i) { return i; })).replace(/\{chi\}/g, who).replace(/\{pesce\}/g, fish);
   var c = NOTIF_DB.catture, all = c.gen.concat(c.low, c.high), n = c.gen.length, allowed = [], i;
   for (i = 0; i < n; i++) allowed.push(i);
   if (pts <= 1) for (i = 0; i < c.low.length; i++) allowed.push(n + i);
@@ -2980,7 +3181,7 @@ function pushPhrase(who, fish, pts) {
 function notifBuild(c, ev) {
   return { id: c.id, who: c.who, t: Date.now(), ev: ev ? ev.id : undefined, to: ev ? eventPlayers(ev) : undefined,   // to = solo i partecipanti dell'evento
     title: "\ud83c\udfa3 " + c.who + " ha preso: " + c.fish,
-    body: ptsTxt(c.points) + ". " + pushPhrase(c.who, c.fish, c.points) };
+    body: ptsTxt(c.points) + ". " + pushPhrase(c.who, c.fish, c.points, ev) };
 }
 function notifyCatch(c, ev) {
   if (!syncCfg()) return;
@@ -3153,6 +3354,7 @@ function ideasDate(ts) { var d = new Date(ts); return d.getDate() + "." + (d.get
 // Animazione dopo l'invio di un consiglio: compare la scatola dei vermi (tonda, fondo verde, coperchio rosso dentellato),
 // il foglio con il consiglio si accartoccia, la scatola si apre (spuntano i vermi), il foglio ci finisce dentro e la scatola si richiude.
 // Solo decorazione: il consiglio è già salvato. Con "Riduci movimento" non parte (onMsg/onEnd subito).
+var IDEAS_LEGG = ["Le grandi app nascono così: da un’idea, una scatola di vermi e tanta fiducia.", "Anche il primo mulinello è nato da un’idea scritta su un foglietto. Probabilmente unto.", "La tua idea è nelle mani giuste. Senza mani, ma giuste.", "Ogni leggenda comincia con un «e se…». La tua è appena cominciata.", "Scolpita nella scatola dei vermi, per i secoli dei secoli.", "Le valli ticinesi ricorderanno questo momento. Forse.", "Un giorno questa idea avrà una statua sulla riva della Maggia.", "Grandi menti pescano idee grandi. Tu ne hai appena tirata a riva una.", "Dai vermi nascono le trote, dalle idee nascono le leggende.", "Messaggio in bottiglia lanciato. Il fiume lo porterà dove deve."];   // frase leggendaria dopo la scatola dei vermi (non c'è uno sconfitto)
 function ideasAnim(host, text, onMsg, onEnd) {
   var old = host.querySelector(".ideanim"); if (old) old.remove();
   var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
@@ -3240,7 +3442,9 @@ function ideasBox() {
     if (IDEAS.ok) {
       st.style.cssText = "display:flex;align-items:center;gap:12px;margin-top:10px";
       var im = el("img"); im.src = IDEAS_IMG; im.alt = "Scatola dei consigli"; im.style.cssText = "width:64px;height:auto;flex:none";
-      st.appendChild(im); st.appendChild(el("span", "", IDEAS.msg));
+      var tx = el("div"); tx.appendChild(el("div", "", IDEAS.msg));
+      if (IDEAS.leg) tx.appendChild(el("div", "note idealeg", IDEAS.leg));   // frase leggendaria
+      st.appendChild(im); st.appendChild(tx);
     } else { st.style.cssText = ""; st.textContent = IDEAS.msg; }
   }
   showMsg();
@@ -3292,13 +3496,13 @@ function ideasBox() {
   bt.onclick = function () {
     var txt = ta.value;
     if (ideasAdd(txt)) {
-      ta.value = ""; IDEAS.ok = true; IDEAS.msg = "Abbiamo inserito la tua proposta nella scatola dei consigli"; draw();
+      ta.value = ""; IDEAS.ok = true; IDEAS.msg = "Abbiamo inserito la tua proposta nella scatola dei consigli"; IDEAS.leg = IDEAS_LEGG[Math.floor(Math.random() * IDEAS_LEGG.length)]; draw();
       st.innerHTML = ""; st.style.cssText = "";                                          // il messaggio arriva quando la scatola si chiude
       var hold = el("div"); det.insertBefore(hold, st);                                 // la scatola sta tra il pulsante e il messaggio
       ideasAnim(hold, txt, showMsg, function () { if (hold.parentNode) hold.remove(); syncRefreshUI(false); });   // poi l'aggiornamento rimandato, se c'era
       return;
     }
-    IDEAS.ok = false; IDEAS.msg = "Il campo \u00e8 vuoto come il retino dopo una giornata storta.";
+    IDEAS.ok = false; IDEAS.leg = ""; IDEAS.msg = "Il campo \u00e8 vuoto come il retino dopo una giornata storta.";
     showMsg();
   };
   [ta, bt, st, list].forEach(function (x) { det.appendChild(x); });
@@ -3449,10 +3653,97 @@ function rankPhrase(many, chi) {
   return notifPick("s", list, all).replace(/\{chi\}/g, chi).replace(/\{ha\}/g, many ? "hanno" : "ha")
     .replace(/\{sta\}/g, many ? "stanno" : "sta").replace(/\{\u00e8\}/g, many ? "sono" : "\u00e8");
 }
+// ---------- ANIMAZIONE DEL SORPASSO ----------
+// Quando qualcuno supera qualcun altro in classifica, chi viene superato e chi supera vedono la scena (una volta per sorpasso):
+// le due righe si scambiano di posto e il pesce che ha fatto il sorpasso dà una scodata in faccia al superato.
+// La frase è una delle 100 dei sorpassi (NOTIF_DB.sorpassi): a chi supera si mostra come «arrivato a …».
+var K_OVSEEN = "coppie.sorpassi.visti.v1", OV = { q: [] };
+function ovDetect(old, now) {
+  var me = authGet(); if (!me) return;
+  var seen = lsGet(K_OVSEEN) || [], ch = false;
+  events.forEach(function (ev) {
+    var a = old[ev.id], b = now[ev.id]; if (!a || !b) return;
+    Object.keys(b).forEach(function (x) {
+      if (!a[x]) return;
+      Object.keys(b).forEach(function (y) {
+        if (y === x || !a[y] || !(a[y].pos > a[x].pos && b[y].pos < b[x].pos) || (x !== me.who && y !== me.who)) return;
+        var k = ev.id + ":" + x + ":" + y + ":" + b[x].total + ":" + b[y].total;
+        if (seen.indexOf(k) >= 0) return;
+        seen.push(k); ch = true;
+        OV.q.push({ ev: ev, x: x, y: y, ax: a[x], bx: b[x], by: b[y], ay: a[y] });
+      });
+    });
+  });
+  if (ch) lsSet(K_OVSEEN, seen.slice(-150));
+  if (OV.q.length) setTimeout(ovNext, 1600);                               // dopo la striscia della cattura
+}
+function ovNext() {
+  if (!OV.q.length) return;
+  if (document.querySelector(".duelanim")) { setTimeout(ovNext, 1500); return; }   // un'altra scena aperta: aspetta il suo turno
+  ovAnim(OV.q.shift());
+}
+function ovLastFish(ev, who) {
+  var best = null;
+  Object.keys(ev.catches || {}).forEach(function (d) { (ev.catches[d] || []).forEach(function (c) { if (c.who === who && (!best || (c.at || 0) >= (best.at || 0))) best = c; }); });
+  return best ? best.fish : "Trota Fario";
+}
+function ovAnim(o) {
+  var me = authGet(), red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var ov = el("div", "duelanim ovanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Sorpasso in classifica");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var iAmLoser = me && me.who === o.x, phrase = rankPhrase(false, o.y), cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", iAmLoser ? "📉 Sorpasso! Ti ha superato " + o.y : "📈 Sorpasso! Hai superato " + o.x));
+  cap.appendChild(el("div", "note ovline", iAmLoser ? phrase : "A " + o.x + " è arrivato: «" + phrase + "»"));
+  cap.appendChild(el("div", "note ovpos", "Ora sei " + (iAmLoser ? o.bx.pos : o.by.pos) + "° con " + ptsTxt(iAmLoser ? o.bx.total : o.by.total)));
+  var done = false, t0 = null;
+  function close() { if (done) return; done = true; ov.remove(); setTimeout(ovNext, 300); }
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, 6000); return; }
+  box.appendChild(el("div", "t ovttl", "📊 Classifica · " + o.ev.name));
+  var stage = el("div", "ovstage");
+  function row(name, pos, pts) {
+    var r = el("div", "ovrow"), p = el("span", "ovp", String(pos)), av = avatar(name); av.className += " ovav";
+    r.appendChild(p); r.appendChild(av); r.appendChild(el("span", "ovn", name)); var pt = el("span", "ovt", ptsTxt(pts)); r.appendChild(pt);
+    r.p = p; r.av = av; r.pt = pt; return r;
+  }
+  var rX = row(o.x, o.ax.pos, o.ax.total), rY = row(o.y, o.ay.pos, o.ay.total);   // prima del sorpasso: x davanti, y dietro
+  rX.style.top = "8px"; rY.style.top = "62px";
+  var fishEl = el("div", "ovfish"); fishEl.appendChild(fishSvg(ovLastFish(o.ev, o.y)));
+  var pow = el("div", "ovpow", "SCIAF!");
+  stage.appendChild(rX); stage.appendChild(rY); stage.appendChild(fishEl); stage.appendChild(pow);
+  cap.style.opacity = 0; box.appendChild(stage); box.appendChild(cap);
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = cl(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function seg(t, a, b) { return ease((t - a) / (b - a)); }
+  function frame(now) {
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, W = stage.clientWidth;
+    if (t > 300) { rY.pt.textContent = ptsTxt(o.by.total); rX.pt.textContent = ptsTxt(o.bx.total); }   // il pesce che fa il sorpasso
+    var s = seg(t, 500, 1300), side = Math.sin(s * Math.PI);
+    rY.style.transform = "translate(" + (side * 26).toFixed(1) + "px," + (-54 * s).toFixed(1) + "px)"; rY.style.zIndex = 2;
+    rY.style.boxShadow = side > 0.1 ? "0 6px 14px rgba(0,0,0,.14)" : "none";
+    rX.style.transform = "translate(" + (-side * 10).toFixed(1) + "px," + (54 * s).toFixed(1) + "px)";
+    rX.p.textContent = String(s > 0.5 ? o.bx.pos : o.ax.pos); rY.p.textContent = String(s > 0.5 ? o.by.pos : o.ay.pos);
+    var avx = 44, avy = 62 + 23;                                          // faccia del superato (ora sulla riga di sotto)
+    var fk = seg(t, 1500, 1950), fx = W + 60 - (W + 60 - (avx + 48)) * fk, fy = avy - 8 - Math.sin(fk * Math.PI) * 26;
+    var hitT = t > 1950 && t < 2300, wag = hitT ? Math.sin((t - 1950) / 40) * 25 : 0;
+    if (t > 2300) { var gone = seg(t, 2300, 2800); fx = avx + 48 + gone * (W + 80); fy = avy - 8 - Math.sin(gone * Math.PI) * 20; }
+    fishEl.style.opacity = t > 1500 && t < 2800 ? 1 : 0;
+    fishEl.style.transform = "translate(" + fx.toFixed(1) + "px," + fy.toFixed(1) + "px) translate(-50%,-50%) scaleX(" + (t > 1950 ? 1 : -1) + ") rotate(" + wag.toFixed(1) + "deg)";
+    pow.style.opacity = t > 2000 && t < 2450 ? 1 : 0;
+    rX.av.style.transform = t > 2000 && t < 2700 ? "rotate(" + (Math.sin((t - 2000) / 50) * 14 * Math.max(0, 1 - (t - 2000) / 700)).toFixed(1) + "deg)" : "";
+    if (t > 2700) cap.style.opacity = 1;
+    if (t < 8000) requestAnimationFrame(frame); else close();             // scena + frase da leggere, poi si chiude (o toccando)
+  }
+  requestAnimationFrame(frame);
+}
 function rankCheck() {
   var old = RK.snap, now;
   try { now = rankSnapshot(); } catch (e) { return; }
   RK.snap = now;
+  if (old && !SYNC.applying) ovDetect(old, now);                          // scena del sorpasso (se riguarda chi usa il telefono)
   if (!old || SYNC.applying || !syncCfg()) return;
   events.forEach(function (ev) {
     var a = old[ev.id], b = now[ev.id];
@@ -3784,6 +4075,7 @@ var DUT = { timer: null };
 // La vede lo sfidante quando lancia la sfida e lo sfidato la prima volta che apre l'app dopo la sfida (una volta per duello, su questo telefono).
 // Con «Riduci movimento» si vede solo il messaggio finale. Si chiude toccandola o da sola.
 var K_DUELSEEN = "coppie.duello.visti.v1";
+var DUEL_START_LEGG = ["Il fiume trattiene il respiro: due eroi, un guadino, trenta minuti.", "Si narra che le trote abbiano smesso di nuotare per guardare.", "Che vinca il migliore. O almeno quello con la mosca giusta.", "Così iniziano le saghe che si raccontano al grotto per generazioni.", "Il guadino è alzato, il destino è lanciato.", "Due pescatori entrano, una leggenda esce.", "Le pietre del fiume ricorderanno questo duello.", "Mezz’ora per entrare nella storia. O nel guadino.", "Gli dèi della Verzasca hanno già preso posto in prima fila.", "Squillino le trombe, tacciano i mulinelli: comincia il duello."];   // inizio del duello: frase leggendaria
 // Fine del duello: la vedono sfidante e sfidato, una volta, a partire da 1 minuto dopo la fine (così arrivano anche i pesci segnati all'ultimo)
 // e fino a 48 ore dopo. Vince lo sfidato: taglia la rete e scappa. Vince chi ha sfidato: la fuga fallisce. Lo sfottò è sempre per chi perde.
 var DUEL_END_WAIT = 60000, DUEL_END_SHOW = 48 * 3600000, DUT_END = { timer: null }, DUEL_CATCH_MS = 1100;   // la scena di fine comincia con la presa
@@ -3826,6 +4118,7 @@ function duelAnim(a, b, end) {
   } else {
     cap.appendChild(el("div", "t", "⚔️ " + (me && me.who === b ? a + " ti ha sfidato!" : a + " ha sfidato " + b + "!")));
     cap.appendChild(el("div", "note", DUEL_MIN + " minuti per non finire nel guadino."));
+    cap.appendChild(el("div", "note duline", DUEL_START_LEGG[Math.floor(Math.random() * DUEL_START_LEGG.length)]));   // frase leggendaria (ancora nessuno sconfitto)
   }
   var done = false, t0 = null, puffs = [], lastP = 0;
   function close() { if (done) return; done = true; ov.remove(); }
@@ -5094,7 +5387,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.32.11";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.40.13";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -5114,6 +5407,7 @@ function rulesData() {
       "Un evento ha un nome, un giorno o pi\u00f9 giorni, i partecipanti (da 2 a 6) e, se si vuole, i pesci pescabili.",
       "Gli eventi, i pesci e le coppie li gestiscono gli amministratori; le catture ognuno le registra per s\u00e9 e per il proprio gruppo.",
       "Ogni giorno un amministratore preme \u201cGenera coppie\u201d: l\u2019app sorteggia le squadre evitando di ripetere gli abbinamenti gi\u00e0 usciti, finch\u00e9 non sono finiti tutti.",
+      "Ogni sorteggio nuovo (anche Rigenera e Cambia coppie) si vede una volta con il vortice e l\u2019amo che pesca le coppie: chi sorteggia subito, gli altri la prima volta che aprono l\u2019evento.",
       "Gli ami sono sempre senza ardiglione, e la classifica si guarda solo dopo il secondo caff\u00e8."
     ]],
     ["\ud83d\udc65 Modalit\u00e0 di gioco", [
@@ -5143,6 +5437,7 @@ function rulesData() {
     ]],
     ["\ud83e\udd60 Biscotti della fortuna", [
       "Ogni giorno di evento, con le coppie sorteggiate, ognuno riceve un biscotto come notifica (\u201cBiscotto della fortuna\u201d) a un orario a caso dentro l\u2019orario di pesca (se non c\u2019\u00e8, tra le 8 e le 20), mai insieme agli altri.",
+      "Il biscotto arrivato si apre con una piccola sorpresa: la prima volta che apri l\u2019app lo tocchi, si spezza e il foglietto si srotola (lo vede chi lo riceve, una volta sola).",
       "Ce ne sono 1500, tutti diversi: frasi da ridere (nessun punto), bonus e malus singoli o di coppia (da 0,5 a 5 punti, valgono subito), penitenze e un biscotto vuoto (il destino, a volte, tace).",
       "Penitenza: si risponde con \u201cAccetta\u201d o \u201cRifiuta\u201d (sulla notifica con Android, nell\u2019app con iPhone). Rifiutata: \u2212" + PEN + " subito.",
       "Accettata: tutti vengono avvisati e parte un\u2019ora di tempo (" + Math.round(CK_HOUR / 60000) + " minuti). Il compagno di squadra (o un amministratore, se pesca da solo) conferma con \u201cConfermo: l\u2019ha fatta\u201d: 0 punti. A 10 minuti dalla fine arriva un avviso.",
@@ -5175,8 +5470,10 @@ function rulesData() {
       "A pari punti sta davanti chi ha vinto pi\u00f9 eventi, poi chi ha pi\u00f9 secondi posti. Sul muro ci sono solo i primi tre: gli altri sono non pervenuti."
     ]],
     ["\ud83c\udfc6 Bacheca dei trofei", [
+      "Quando un amministratore assegna un premio del giorno o una coppa dell\u2019evento, tutti i partecipanti vedono (una volta) la coppa che salta fuori dall\u2019acqua come un pesce e si posa nella bacheca del vincitore.",
       "Ogni giorno di evento gli amministratori assegnano " + AW_KINDS.length + " premi: " + AW_KINDS.map(function (x) { return "\u201c" + x.n + "\u201d"; }).join(", ") + ". Un vincitore per premio, e si pu\u00f2 anche lasciare vuoto. Negli eventi di pi\u00f9 giorni si assegnano giorno per giorno.",
       "\u201c" + AW_CAP.n + "\u201d non lo decide nessuno: lo consegna l\u2019app, a giornata finita (da mezzanotte), a chi ha pescato quel giorno senza registrare nemmeno un pesce.",
+      "E non arriva in silenzio: la prima volta che apri l\u2019app dopo mezzanotte, tutti i partecipanti vedono il cappotto cadere addosso a chi l\u2019ha preso (una volta sola).",
       "I premi si vedono nel riquadro del giorno e finiscono nella bacheca del profilo di ogni pescatore. Se lo stesso premio arriva pi\u00f9 volte, accanto compare \u201cx\u201d e il numero.",
       "Coppe dell\u2019evento: una per ogni specie pescata durante l\u2019evento (non giornaliera), per esempio \u201cTrota Fario dell\u2019evento\u201d. La assegnano gli amministratori, scegliendo tra chi ha preso quella specie, dalla pagina dell\u2019evento. Anche queste finiscono in bacheca.",
       "I trofei non danno punti in classifica: solo gloria, e prese in giro per l\u2019eternit\u00e0."
@@ -5188,6 +5485,7 @@ function rulesData() {
       "La cerimonia non d\u00e0 punti. La musica si pu\u00f2 spegnere con l\u2019altoparlante in alto."
     ]],
     ["\ud83c\udfaf Missioni", [
+      "Quando una missione viene convalidata, chi l\u2019ha fatta vede (una volta) il timbro del gruppo sbattere sulla scheda e la barra della skill salire con i punti guadagnati.",
       "Ci sono " + SK_LIST.length * 10 + " missioni, 10 per ogni skill della scheda tecnica, anche fuori dagli eventi. Livelli: " + MIS_LV.map(function (n, i) { return n.toLowerCase() + " +" + MIS_PTS[i]; }).join(", ") + ".",
       "Si accetta una missione alla volta (\u201cAccetto la missione\u201d). Quando \u00e8 fatta si chiede la convalida: un amministratore la convalida o la boccia. Nessuno pu\u00f2 convalidarsi una missione da solo.",
       "Riuscita: i punti si aggiungono alla skill, sopra il voto della giuria, fino a 100, e la missione non si rif\u00e0 pi\u00f9. Bocciata o abbandonata: si pu\u00f2 riprovare.",
@@ -5199,7 +5497,8 @@ function rulesData() {
       "I voti li d\u00e0 la giuria, cio\u00e8 gli amministratori. Non contano in classifica: contano per l\u2019onore."
     ]],
     ["\ud83d\udd14 Notifiche", [
-      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso. Sorpassi in classifica: a chi \u00e8 stato superato. Duelli del Guadino di sfida: inizio, ultimi minuti e risultato.",
+      "Catture: arrivano ai partecipanti dell\u2019evento, con una frase a caso (negli eventi col marscione, ogni tanto, la firmano lo specialino o Luca il Gigante: succede anche nei biscotti e sotto il banner). Sorpassi in classifica: a chi \u00e8 stato superato. Duelli del Guadino di sfida: inizio, ultimi minuti e risultato.",
+      "Un sorpasso in classifica si vede anche nell\u2019app: chi viene superato e chi supera vedono le due righe scambiarsi di posto e il pesce del sorpasso che d\u00e0 una scodata in faccia al superato (una volta sola).",
       "Cambio coppie (\u201cTutti con tutti\u201d), vigilia dell\u2019evento alle 20:00, biscotti della fortuna e avvisi delle penitenze: le manda lo script, anche con l\u2019app chiusa.",
       "Messaggi scritti a mano: gli amministratori possono mandarli ai partecipanti di un evento.",
       "Le notifiche arrivano solo sui telefoni in cui sono state attivate (riquadro Notifiche nella Home).",
@@ -5488,6 +5787,321 @@ function ckAutoRow(ev, d, c, refresh) {
     cr.appendChild(x);
   }
   return cr;
+}
+// ---------- ANIMAZIONE DEL BISCOTTO DELLA FORTUNA ----------
+// Chi riceve il biscotto (e il compagno, se è di coppia) lo vede una volta: il biscotto trema, «Tocca per aprirlo»,
+// si spezza e il foglietto si srotola. Sotto: sfottò se è una penitenza o un malus, frase leggendaria se è un bonus o solo una frase.
+var K_CKSEEN = "coppie.biscotti.visti.v1";
+var CK_SCHERNO = ["{nome}, il destino ti ha guardato negli occhi e ha riso.", "{nome}, nemmeno il biscotto crede in te.", "{nome}, da oggi al grotto ti chiameranno «quello del biscotto».", "{nome}, il fiume ti saluta e si gira dall’altra parte.", "{nome}, coraggio: peggio di così c’è solo il cappotto. Ah no, aspetta.", "{nome}, il biscotto era secco. Come la tua giornata.", "{nome}, la fortuna è cieca, ma con te ci vede benissimo.", "{nome}, le trote hanno votato e hai perso all’unanimità.", "{nome}, hai pescato il biscotto sbagliato. Coerente con il resto.", "{nome}, sorridi: almeno il foglietto ti ha preso sul serio."];   // penitenza o malus ({nome} = chi l'ha ricevuto)
+var CK_LEGG = ["Il destino ha parlato: oggi il fiume è dalla tua parte.", "Le stelle sopra la Valle Maggia brillano per te.", "Un biscotto così capita una volta per stagione.", "Anche gli dèi della Verzasca leggono i biscotti. Questo l’hanno scritto loro.", "La fortuna ha scelto il suo pescatore.", "Il vento soffia nella direzione giusta. Approfittane.", "Le leggende iniziano con un biscotto spezzato.", "Oggi le mosche andranno dove devono andare.", "Il fiume ha letto il tuo foglietto e ha annuito.", "Che la corrente ti sia favorevole e il guadino sempre pronto."];      // bonus o solo frase
+function ckSlipText(c) {
+  if (c.kind === "penance") return "Penitenza: " + (c.text || "");
+  if (c.kind === "points" || (c.kind === undefined && Number(c.points))) return (c.points >= 0 ? "Bonus " : "Malus ") + sgn(c.points) + (c.text ? " · " + c.text : "");
+  return c.text || "Biscotto vuoto: oggi il destino tace.";
+}
+function ckSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_CKSEEN) || [], td = today(), hit = null;
+  events.forEach(function (ev) { cks(ev, td).forEach(function (c) {
+    if (hit || !c || !c.id) return;
+    var mine = c.who === me.who || (c.scope === "pair" && (c.members || []).indexOf(me.who) >= 0);
+    if (mine && seen.indexOf(ev.id + ":" + td + ":" + c.id) < 0) hit = { ev: ev, c: c };
+  }); });
+  if (!hit) return;
+  seen.push(hit.ev.id + ":" + td + ":" + hit.c.id); lsSet(K_CKSEEN, seen.slice(-100));
+  ckAnim(hit.c);
+}
+function ckAnim(c) {
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var lose = c.kind === "penance" || Number(c.points) < 0, list = lose ? CK_SCHERNO : CK_LEGG;
+  var line = list[Math.floor(Math.random() * list.length)].replace(/\{nome\}/g, c.who);
+  var ov = el("div", "duelanim ckanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Biscotto della fortuna");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  box.appendChild(el("div", "t ckttl", "🥠 Biscotto della fortuna per " + c.who));
+  var NS = "http://www.w3.org/2000/svg", stage = el("div", "ckstage");
+  var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 340 150"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = '<g class="ck-crumbs"></g>'
+    + '<g class="ck-l"><path d="M170 52 C140 50 118 68 122 92 C126 110 150 116 170 106 C160 96 160 72 170 52 Z" fill="#e3ad55" stroke="#b7802f" stroke-width="1.5"/><path d="M168 60 C152 64 140 78 142 92" fill="none" stroke="#f3cf86" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>'
+    + '<g class="ck-r"><path d="M170 52 C200 50 222 68 218 92 C214 110 190 116 170 106 C180 96 180 72 170 52 Z" fill="#dba04a" stroke="#b7802f" stroke-width="1.5"/><path d="M172 60 C188 64 200 78 198 92" fill="none" stroke="#efc574" stroke-width="3" stroke-linecap="round" opacity=".6"/></g>'
+    + '<path class="ck-crack" d="M170 54 L166 66 L173 76 L167 88 L172 102" fill="none" stroke="#7a4f1c" stroke-width="1.6" stroke-linecap="round" opacity="0"/>';
+  stage.appendChild(svg);
+  var hint = el("div", "note cktap", "Tocca per aprirlo");
+  var slip = el("div", "ckslip"), paper = el("div", "ckpaper", ckSlipText(c)); slip.appendChild(paper);
+  var cap = el("div", "duelcap"); cap.appendChild(el("div", "note ckline", line));
+  var done = false, broken = false, t0 = null, idle0 = null, crumbs = svg.querySelector(".ck-crumbs"), hl = svg.querySelector(".ck-l"), hr = svg.querySelector(".ck-r"), crack = svg.querySelector(".ck-crack"), cr = [], made = false;
+  function close() { if (done) return; done = true; ov.remove(); }
+  if (red || !window.requestAnimationFrame) {
+    paper.style.clipPath = "none"; slip.style.opacity = 1; cap.style.opacity = 1;
+    box.appendChild(slip); box.appendChild(cap); ov.onclick = close; document.body.appendChild(ov); setTimeout(close, 8000); return;
+  }
+  cap.style.opacity = 0;                                                  // la frase arriva solo a foglietto aperto
+  box.appendChild(stage); box.appendChild(hint); box.appendChild(slip); box.appendChild(cap);
+  ov.onclick = function () { if (!broken) { broken = true; hint.style.animation = "none"; hint.style.visibility = "hidden"; t0 = null; } else if (t0 !== null && performance.now() - t0 > 2600) close(); };
+  document.body.appendChild(ov);
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = cl(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function seg(t, a, b) { return ease((t - a) / (b - a)); }
+  function frame(now) {
+    if (done || !ov.isConnected) return;
+    if (!broken) {                                                       // in attesa del tocco: trema piano
+      if (idle0 === null) idle0 = now;
+      var wob = Math.sin((now - idle0) / 90) * 2.5 * (Math.sin((now - idle0) / 700) > 0 ? 1 : 0.3);
+      hl.setAttribute("transform", "translate(" + wob + ",0)"); hr.setAttribute("transform", "translate(" + wob + ",0)");
+      requestAnimationFrame(frame); return;
+    }
+    if (t0 === null) t0 = now;
+    var t = now - t0, shake = t < 450 ? Math.sin(t / 30) * (3 + t / 120) : 0, sep = seg(t, 450, 850);
+    hl.setAttribute("transform", "translate(" + (-sep * 70 + shake) + "," + (sep * 30) + ") rotate(" + (-sep * 35) + ",170,106)");
+    hr.setAttribute("transform", "translate(" + (sep * 70 + shake) + "," + (sep * 30) + ") rotate(" + (sep * 35) + ",170,106)");
+    var fade = seg(t, 1300, 1700); hl.setAttribute("opacity", 1 - fade); hr.setAttribute("opacity", 1 - fade);
+    crack.setAttribute("opacity", t > 150 && t < 500 ? 1 : 0); crack.setAttribute("transform", "translate(" + shake + ",0)");
+    if (t > 450 && !made) {
+      made = true;
+      for (var i = 0; i < 12; i++) { var ce = document.createElementNS(NS, "circle"); ce.setAttribute("r", (1.2 + Math.random() * 1.8).toFixed(1)); ce.setAttribute("fill", i % 2 ? "#e3ad55" : "#c48a3a"); crumbs.appendChild(ce); cr.push({ el: ce, vx: (Math.random() - .5) * 160, vy: -40 - Math.random() * 80, t: now }); }
+    }
+    cr.forEach(function (o) { var z = (now - o.t) / 1000; o.el.setAttribute("cx", (170 + o.vx * z).toFixed(1)); o.el.setAttribute("cy", (90 + o.vy * z + 260 * z * z).toFixed(1)); o.el.setAttribute("opacity", cl(1 - z / 0.9).toFixed(2)); });
+    var pop = seg(t, 650, 950), un = seg(t, 1000, 1900);
+    slip.style.opacity = t > 650 ? 1 : 0; slip.style.transform = "translateY(" + ((1 - pop) * 26).toFixed(1) + "px)";
+    var side = ((1 - un) * 48).toFixed(1); paper.style.clipPath = "inset(0 " + side + "% 0 " + side + "%)";
+    if (t > 1900) cap.style.opacity = 1;
+    if (t < 9000) requestAnimationFrame(frame); else close();             // aperto + foglietto da leggere, poi si chiude (o toccando)
+  }
+  requestAnimationFrame(frame);
+}
+// ---------- ANIMAZIONE DEL CAPPOTTO DI FINE GIORNATA ----------
+// Da mezzanotte, a chi ha chiuso il giorno a zero pesci (Cappotto d'oro, awCappotti) cade addosso un cappotto dorato.
+// La vedono tutti i partecipanti dell'evento, una scena per persona incappottata, una volta sola; solo per gli ultimi 2 giorni.
+var K_CAPSEEN = "coppie.cappotti.visti.v1";
+var CAP_SCHERNO = ["{nome}, oggi i pesci hanno fatto sciopero. Solo con te.", "{nome}, ti sta a pennello. Come se fosse fatto su misura.", "{nome}, zero pesci, tanto stile.", "{nome}, almeno stanotte non avrai freddo.", "{nome}, il sarto del fiume ti ha preso le misure. Ancora.", "{nome}, hai pescato tanta aria fresca. Ecco perché il cappotto.", "{nome}, i pesci ringraziano per la giornata di riposo.", "{nome}, la moda autunnale del Ticino ha un nuovo testimonial.", "{nome}, oggi l’unica cosa che hai preso è questo cappotto.", "{nome}, conservalo bene: ti servirà ancora."];   // {nome} = chi ha preso il cappotto
+function capSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_CAPSEEN) || [], td = today(), from = ymd(new Date(Date.now() - 2 * 86400000)), hit = null;
+  events.forEach(function (ev) {
+    if (hit || eventPlayers(ev).indexOf(me.who) < 0) return;
+    Object.keys(ev.days || {}).sort().forEach(function (d) {
+      if (hit || d >= td || d < from) return;
+      awCappotti(ev, d).forEach(function (n) { var k = ev.id + ":" + d + ":" + n; if (!hit && seen.indexOf(k) < 0) hit = { ev: ev, d: d, n: n, k: k }; });
+    });
+  });
+  if (!hit) return;
+  seen.push(hit.k); lsSet(K_CAPSEEN, seen.slice(-120));
+  capAnim(hit.n, hit.d);
+}
+function capAnim(name, d) {
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var ov = el("div", "duelanim capanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Cappotto d’oro");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var ld = longDate(d), cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", "🧥 Cappotto d’oro per " + name));
+  cap.appendChild(el("div", "note", ld.charAt(0).toUpperCase() + ld.slice(1) + " · zero pesci"));
+  cap.appendChild(el("div", "note capline", CAP_SCHERNO[Math.floor(Math.random() * CAP_SCHERNO.length)].replace(/\{nome\}/g, name)));
+  var done = false, t0 = null;
+  function close() { if (done) return; done = true; ov.remove(); setTimeout(capSeenCheck, 300); }   // altri incappottati: uno alla volta
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, 6000); return; }
+  var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 340 210"); svg.setAttribute("aria-hidden", "true"); svg.style.display = "block"; svg.style.width = "100%";
+  svg.innerHTML = '<defs><clipPath id="cap-c"><circle cx="0" cy="0" r="19"/></clipPath></defs>'
+    + '<rect x="0" y="170" width="340" height="40" fill="#cfe6c4"/><path d="M0 186 Q85 180 170 187 T340 184 V210 H0Z" fill="#8fc3d6"/>'
+    + '<g fill="#b8b2a2"><ellipse cx="60" cy="176" rx="6" ry="2.5"/><ellipse cx="280" cy="177" rx="7" ry="2.5"/></g><g class="cap-dust"></g>'
+    + '<g class="cap-man"><g stroke="#3d3a33" stroke-width="4" stroke-linecap="round"><line x1="164" y1="150" x2="162" y2="170"/><line x1="176" y1="150" x2="178" y2="170"/></g>'
+    + '<rect x="158" y="118" width="24" height="34" rx="9" fill="#1d6b6f"/><g class="cap-head" transform="translate(170,96)"><circle cx="0" cy="0" r="22" fill="#e8e2d2" stroke="#fff" stroke-width="2.5"/></g></g>'
+    + '<g class="cap-coat"><path d="M-30 -48 L-14 -54 L0 -36 L14 -54 L30 -48 L40 -6 L32 -2 L30 40 L-30 40 L-32 -2 L-40 -6 Z" fill="#e0b13c" stroke="#a87a1a" stroke-width="2" stroke-linejoin="round"/>'
+    + '<path d="M-14 -54 L-4 -14 L0 -36 L4 -14 L14 -54" fill="#c9971f" stroke="#a87a1a" stroke-width="1.5" stroke-linejoin="round"/><line x1="0" y1="-14" x2="0" y2="40" stroke="#a87a1a" stroke-width="1.5"/>'
+    + '<g fill="#7a5512"><circle cx="-6" cy="0" r="2"/><circle cx="-6" cy="14" r="2"/><circle cx="-6" cy="28" r="2"/></g><path d="M-22 18 H-12 M12 18 H22" stroke="#a87a1a" stroke-width="2" stroke-linecap="round"/>'
+    + '<g fill="#fff6c8" opacity=".9"><path d="M-26 -30 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2z"/><path d="M24 4 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5z"/></g></g>'
+    + '<g class="cap-bub" opacity="0"><rect x="196" y="40" width="44" height="24" rx="12" fill="#fff" stroke="#e0b9a6"/><text x="218" y="56" text-anchor="middle" style="font-size:12px;font-weight:600;fill:#a2401c">Eh?!</text></g>';
+  var head = svg.querySelector(".cap-head"), ix = state.names.indexOf(name), src = ix >= 0 ? faceSrc(ix) : "";
+  if (src) { var im = document.createElementNS(NS, "image"); im.setAttribute("x", -19); im.setAttribute("y", -19); im.setAttribute("width", 38); im.setAttribute("height", 38); im.setAttribute("clip-path", "url(#cap-c)"); im.setAttribute("preserveAspectRatio", "xMidYMid slice"); im.setAttribute("href", src); head.appendChild(im); }
+  else { var tx = document.createElementNS(NS, "text"); tx.setAttribute("y", 7); tx.setAttribute("text-anchor", "middle"); tx.setAttribute("style", "font-size:18px;font-weight:600;fill:#5a4a2a"); tx.textContent = (name || "?").charAt(0).toUpperCase(); head.appendChild(tx); }
+  cap.style.opacity = 0; box.appendChild(svg); box.appendChild(cap);
+  var coat = svg.querySelector(".cap-coat"), man = svg.querySelector(".cap-man"), bub = svg.querySelector(".cap-bub"), dust = svg.querySelector(".cap-dust"), ds = [], made = false;
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function frame(now) {
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, look = t > 200 ? Math.min(1, (t - 200) / 200) : 0;
+    head.setAttribute("transform", "translate(170,96) rotate(" + (-look * 12) + ")");
+    bub.setAttribute("opacity", t > 300 && t < 1100 ? 1 : 0);
+    var f = cl((t - 700) / 650), y = -60 + f * f * 205, sw = Math.sin(t / 120) * 12 * (1 - f);   // atterra sulle spalle: la faccia resta fuori
+    if (t > 1350) { var b = (t - 1350) / 400; y = 145 - Math.sin(Math.min(1, b) * Math.PI) * 6 * (1 - Math.min(1, b)); sw = Math.sin(b * 8) * 3 * Math.max(0, 1 - b); }
+    coat.setAttribute("transform", "translate(" + (170 + sw * 0.4).toFixed(1) + "," + y.toFixed(1) + ") rotate(" + sw.toFixed(1) + ") scale(.62)");
+    man.setAttribute("transform", t > 1350 ? "translate(0," + (Math.min(1, (t - 1350) / 200) * 3).toFixed(1) + ")" : "");
+    if (t > 1350 && !made) {
+      made = true;
+      for (var i = 0; i < 10; i++) { var c = document.createElementNS(NS, "circle"); c.setAttribute("r", (2 + Math.random() * 2).toFixed(1)); c.setAttribute("fill", "#d9d2bd"); dust.appendChild(c); ds.push({ el: c, vx: (i < 5 ? -1 : 1) * (20 + Math.random() * 40), vy: -10 - Math.random() * 20, t: now }); }
+    }
+    ds.forEach(function (o) { var z = (now - o.t) / 700; o.el.setAttribute("cx", (170 + o.vx * z).toFixed(1)); o.el.setAttribute("cy", (172 + o.vy * z + 20 * z * z).toFixed(1)); o.el.setAttribute("opacity", cl(1 - z).toFixed(2)); });
+    if (t > 1800) cap.style.opacity = 1;
+    if (t < 7000) requestAnimationFrame(frame); else close();             // scena + frase da leggere, poi si chiude (o toccando)
+  }
+  requestAnimationFrame(frame);
+}
+// ---------- ANIMAZIONE DEL NUOVO TROFEO ----------
+// Quando un amministratore assegna un premio del giorno o una coppa dell'evento, tutti i partecipanti vedono (una volta) la coppa
+// che salta fuori dall'acqua come un pesce e si posa nella bacheca del vincitore, con un luccichio.
+// Cappotto d'oro e Coppa del verminaro hanno le loro scene (cappotto, cerimonia). Premi «presa in giro»: sfottò; gli altri: frase leggendaria.
+// Alla prima installazione i premi già assegnati si segnano come visti, senza scena.
+var K_TRSEEN = "coppie.trofei.visti.v1";
+var TR_MOCK = ["cacata", "piccolo", "treccina", "perlina"];
+var TR_SCHERNO = ["{nome}, un premio così non si vince: si subisce.", "{nome}, la bacheca ha chiesto di restare anonima.", "{nome}, {premio}: il fiume ha un senso dell’umorismo tutto suo.", "{nome}, appendilo bene in vista, che tutti ricordino.", "{nome}, anche questa è una forma di gloria. Più o meno.", "{nome}, la giuria ha deciso all’unanimità e senza pietà.", "{nome}, il grotto ne parlerà fino al prossimo evento.", "{nome}, c’è chi colleziona trote e chi colleziona questi.", "{nome}, complimenti: hai reso felici tutti. Tranne te.", "{nome}, la vergogna si lucida come le coppe: con pazienza."];   // {nome} = chi lo riceve, {premio} = il premio
+var TR_LEGG = ["Una coppa così non entra in bacheca: ci salta dentro.", "{nome} entra nelle cronache del fiume. In grassetto.", "Le valli ticinesi hanno un nuovo nome da ricordare: {nome}.", "Ogni coppa ha una storia. Questa la racconteranno per anni.", "Il fiume ha scelto il suo campione: {nome}.", "Lucidata dal sole, conquistata dalla mosca giusta.", "La bacheca di {nome} brilla un po’ di più stasera.", "Gli dèi della Verzasca applaudono. Con le pinne.", "Una coppa vinta così vale doppio. Anche senza punti.", "Scolpito nella pietra del Ticino: {nome} ce l’ha fatta."];
+function trNewList(me) {
+  var out = [];
+  events.forEach(function (ev) {
+    if (!ev.id || eventPlayers(ev).indexOf(me) < 0) return;
+    Object.keys(ev.awards || {}).forEach(function (d) {
+      var a = ev.awards[d] || {};
+      AW_KINDS.forEach(function (x) { if (a[x.k]) out.push({ key: ev.id + ":" + d + ":" + x.k + ":" + a[x.k], who: a[x.k], k: x.k, title: x.n, src: AW_IMG[x.k], mock: TR_MOCK.indexOf(x.k) >= 0 }); });
+    });
+    Object.keys(ev.cups || {}).forEach(function (key) {
+      var sp = cupSpecies(ev).filter(function (y) { return y.key === key; })[0], fname = sp ? sp.name : cupFishName(key, key.replace(/^n:/, ""));
+      out.push({ key: ev.id + ":cup:" + key + ":" + ev.cups[key], who: ev.cups[key], k: "cup", title: "Coppa " + cupLabel(fname), src: cupSrc(key, fname), mock: false });
+    });
+  });
+  return out;
+}
+function trSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_TRSEEN), list = trNewList(me.who);
+  if (seen === null) {                                                    // prima volta: niente scene per i premi vecchi
+    if (events.length) lsSet(K_TRSEEN, list.map(function (x) { return x.key; }).slice(-200));   // (telefono nuovo: si aspetta che arrivino gli eventi dal foglio)
+    return;
+  }
+  var hit = list.filter(function (x) { return seen.indexOf(x.key) < 0; })[0];
+  if (!hit) return;
+  seen.push(hit.key); lsSet(K_TRSEEN, seen.slice(-200));
+  trAnim(hit);
+}
+function trAnim(o) {
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var ov = el("div", "duelanim tranim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Nuovo trofeo");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var list = o.mock ? TR_SCHERNO : TR_LEGG, cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", "\ud83c\udfc6 " + o.title + ": " + o.who + "!"));
+  cap.appendChild(el("div", "note trline", list[Math.floor(Math.random() * list.length)].replace(/\{nome\}/g, o.who).replace(/\{premio\}/g, o.title)));
+  var done = false, t0 = null;
+  function close() { if (done) return; done = true; ov.remove(); setTimeout(trSeenCheck, 300); }   // altri premi nuovi: uno alla volta
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, 6000); return; }
+  var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 340 230"); svg.setAttribute("aria-hidden", "true"); svg.style.display = "block"; svg.style.width = "100%";
+  svg.innerHTML = '<defs><clipPath id="tr-c"><circle cx="0" cy="0" r="13"/></clipPath></defs>'
+    + '<rect x="196" y="18" width="132" height="120" rx="8" fill="#f6efe2" stroke="#c9b48c" stroke-width="1.5"/><rect x="196" y="18" width="132" height="22" rx="8" fill="#e9dcc2"/>'
+    + '<text class="tr-ttl" x="262" y="33" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#5a3b1e"></text>'
+    + '<rect x="202" y="100" width="120" height="8" rx="2" fill="#9a6838"/><rect x="202" y="108" width="120" height="3" fill="#7a4d27"/>'
+    + '<g opacity=".35" fill="#b08a4a"><path d="M214 100 v-6 h8 v6z M212 94 h12 l-2 -14 h-8z"/><path d="M296 100 v-6 h8 v6z M294 94 h12 l-2 -14 h-8z"/></g>'
+    + '<g class="tr-av" transform="translate(222,62)"><circle cx="0" cy="0" r="15" fill="#e8e2d2" stroke="#fff" stroke-width="2"/></g>'
+    + '<path class="tr-w1" fill="#8fc3d6"/><path class="tr-w2" fill="none" stroke="#bfe0ea" stroke-width="1.5"/><g class="tr-drops"></g><g class="tr-cup"></g>'
+    + '<g class="tr-spark" opacity="0" fill="#fff3a6" stroke="#e6b422" stroke-width="1"><path d="M0 -12 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z"/><path transform="translate(18,-10) scale(.5)" d="M0 -12 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z"/><path transform="translate(-16,-14) scale(.45)" d="M0 -12 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z"/></g>';
+  svg.querySelector(".tr-ttl").textContent = "Bacheca di " + o.who;
+  var av = svg.querySelector(".tr-av"), ix = state.names.indexOf(o.who), fsrc = ix >= 0 ? faceSrc(ix) : "";
+  function mk(t, at, pnt) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); if (pnt) pnt.appendChild(e); return e; }
+  if (fsrc) mk("image", { x: -13, y: -13, width: 26, height: 26, "clip-path": "url(#tr-c)", preserveAspectRatio: "xMidYMid slice", href: fsrc }, av);
+  else { var tx = mk("text", { y: 5, "text-anchor": "middle", style: "font-size:12px;font-weight:600;fill:#5a4a2a" }, av); tx.textContent = o.who.charAt(0).toUpperCase(); }
+  var cup = svg.querySelector(".tr-cup");
+  if (o.src) mk("image", { x: -20, y: -46, width: 40, height: 47, preserveAspectRatio: "xMidYMid meet", href: o.src, "class": "tr-img" }, cup);   // l'immagine vera della coppa
+  else cup.innerHTML = '<path d="M-14 -22 H14 C14 -6 8 2 0 4 C-8 2 -14 -6 -14 -22 Z" fill="#f2c84b" stroke="#b88a1e" stroke-width="1.5"/><path d="M-14 -18 C-24 -18 -24 -6 -12 -4 M14 -18 C24 -18 24 -6 12 -4" fill="none" stroke="#b88a1e" stroke-width="2"/><rect x="-3" y="4" width="6" height="8" fill="#d8a92e"/><rect x="-10" y="12" width="20" height="5" rx="1.5" fill="#9a6838"/>';
+  cap.style.opacity = 0; box.appendChild(svg); box.appendChild(cap);
+  var w1 = svg.querySelector(".tr-w1"), w2 = svg.querySelector(".tr-w2"), drops = svg.querySelector(".tr-drops"), spark = svg.querySelector(".tr-spark"), ds = [], sp = false;
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function frame(now) {
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var t = now - t0, d = "M0 178", d2 = "";
+    for (var x = 0; x <= 340; x += 10) { var yy = 178 + Math.sin(x / 28 + now / 260) * 3; d += " L" + x + " " + yy.toFixed(1); d2 += (x ? " L" : "M") + x + " " + (yy + 5).toFixed(1); }
+    w1.setAttribute("d", d + " L340 230 L0 230Z"); w2.setAttribute("d", d2);
+    var k = cl((t - 200) / 1100), cx = 70 + (262 - 70) * k, base = 190 + (99 - 190) * k, cy = base - Math.sin(k * Math.PI) * 90, rot = (1 - k) * -40 + Math.sin(k * Math.PI * 2) * 20 * (1 - k);
+    if (t > 1300) { var b = (t - 1300) / 300; cy = 99 - Math.sin(Math.min(1, b) * Math.PI) * 6 * (1 - Math.min(1, b)); rot = 0; }
+    cup.setAttribute("transform", "translate(" + cx.toFixed(1) + "," + cy.toFixed(1) + ") rotate(" + rot.toFixed(1) + ")");
+    cup.setAttribute("opacity", t < 200 ? 0 : 1);
+    if (t > 200 && !sp) {
+      sp = true;
+      for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + (Math.random() - .5) * 1.4, v = 40 + Math.random() * 50; ds.push({ el: mk("circle", { r: (2 + Math.random() * 1.8).toFixed(1), fill: "#8fc3d6" }, drops), vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: now }); }
+    }
+    ds.forEach(function (o2) { var z = (now - o2.t) / 1000; o2.el.setAttribute("cx", (72 + o2.vx * z).toFixed(1)); o2.el.setAttribute("cy", (178 + o2.vy * z + 160 * z * z).toFixed(1)); o2.el.setAttribute("opacity", cl(1 - z / 0.7).toFixed(2)); });
+    var so = t > 1400 && t < 2300 ? Math.sin((t - 1400) / 900 * Math.PI) : 0;
+    spark.setAttribute("opacity", so.toFixed(2)); spark.setAttribute("transform", "translate(284,62) rotate(" + ((t - 1400) / 8).toFixed(1) + ") scale(" + (0.6 + so * 0.6).toFixed(2) + ")");
+    if (t > 1900) cap.style.opacity = 1;
+    if (t < 7000) requestAnimationFrame(frame); else close();             // scena + frase da leggere, poi si chiude (o toccando)
+  }
+  requestAnimationFrame(frame);
+}
+// ---------- ANIMAZIONE DELLA MISSIONE RIUSCITA ----------
+// Chi ha fatto la missione, la prima volta che apre l'app dopo la convalida, vede il timbro con il logo «Pess, grapin e capott»
+// sbattere sulla scheda della missione e la barra della skill salire con i punti guadagnati. Frase leggendaria (nessuno sconfitto).
+// Alla prima installazione le missioni già convalidate si segnano come viste (quando ci sono già dati), senza scena.
+var K_MISSEEN = "coppie.missioni.viste.v1";
+var MIS_LEGG = ["Un nodo alla volta si arriva in cima alla montagna.", "Il timbro è asciutto, la leggenda pure.", "{nome} sale di livello. Le trote prendono appunti.", "Missione compiuta: il fiume rispetta chi mantiene la parola.", "Certificato, timbrato e scritto nelle cronache del Ticino.", "Ogni missione riuscita è un passo verso l’immortalità. Alieutica.", "Gli anziani del grotto annuiscono in silenzio.", "Anche i maestri sono partiti da una missione facile.", "Pess, grapin e capott: oggi solo il primo, per fortuna.", "La skill cresce, la leggenda si allunga."];   // {nome} = chi ha fatto la missione
+function misOkList(me) {
+  return Object.keys(MIS.tries || {}).filter(function (k) { var t = MIS.tries[k]; return t && t.st === "ok" && (t.who ? t.who === me : k.indexOf(me + ":") === 0); })
+    .map(function (k) { var t = MIS.tries[k]; return { key: k + ":" + (t.okAt || 0), mid: t.mid || k.slice(k.indexOf(":") + 1), t: t }; });
+}
+function misSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_MISSEEN), list = misOkList(me.who);
+  if (seen === null) {                                                    // prima volta: niente scene per le missioni vecchie
+    if (events.length || Object.keys(MIS.tries || {}).length) lsSet(K_MISSEEN, list.map(function (x) { return x.key; }).slice(-100));
+    return;
+  }
+  var hit = list.filter(function (x) { return seen.indexOf(x.key) < 0; })[0];
+  if (!hit) return;
+  seen.push(hit.key); lsSet(K_MISSEEN, seen.slice(-100));
+  misAnim(me.who, hit.mid, hit.t);
+}
+function misAnim(who, mid, t) {
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var m = misById(mid) || {}, sk = t.sk || m.sk, lv = t.lv !== undefined ? t.lv : m.lv, pts = Number(t.pts) || MIS_PTS[lv] || 0, s = misSk(sk);
+  var ix = state.names.indexOf(who), bio = ix >= 0 ? state.bios[ix] : null, after = skEff(bio, who, sk);
+  if (after === null) after = pts;
+  var before = Math.max(0, Math.min(100, after - pts));
+  var ov = el("div", "duelanim misanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Missione riuscita");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var card = el("div", "card miscard");
+  card.appendChild(el("div", "note", (s ? s[2] + " " + s[1] : sk) + " · " + (MIS_LV[lv] || "") + " · +" + pts + " punti"));
+  card.appendChild(el("div", "t", t.t || m.t || "Missione"));
+  var lab = el("div", "misbarl"); lab.appendChild(el("span", "", "Skill di " + who)); var val = el("span", "misval", String(before)); lab.appendChild(val); card.appendChild(lab);
+  var bar = el("div", "misbar"), fill = el("div", "misfill"), gain = el("div", "misgain"); fill.style.width = before + "%"; gain.style.left = before + "%"; bar.appendChild(fill); bar.appendChild(gain); card.appendChild(bar);
+  var plus = el("div", "misplus", "+" + pts); card.appendChild(plus);
+  var stamp = el("div", "misstamp"); stamp.setAttribute("aria-hidden", "true");
+  stamp.innerHTML = '<svg viewBox="-60 -60 120 120"><defs><path id="mis-arc" d="M-41 0 A41 41 0 1 1 41 0 A41 41 0 1 1 -41 0"/></defs>'
+    + '<g fill="none" stroke="#b22222" stroke-opacity=".85"><circle r="54" stroke-width="4"/><circle r="47" stroke-width="1.5"/></g>'
+    + '<text style="font-size:10px;font-weight:700;letter-spacing:2px;fill:#b22222;fill-opacity:.85"><textPath href="#mis-arc" startOffset="2%">PESS · GRAPIN · CAPOTT · PESS · GRAPIN ·</textPath></text></svg>';
+  var logo = el("div", "mislogo"); logo.style.webkitMaskImage = logo.style.maskImage = "url(" + LOGO + ")"; stamp.appendChild(logo);   // il logo del gruppo, in inchiostro
+  stamp.appendChild(el("div", "misband", "CONVALIDATA"));
+  card.appendChild(stamp);
+  var cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", "🎯 Missione riuscita, " + who + "!"));
+  cap.appendChild(el("div", "note misline", MIS_LEGG[Math.floor(Math.random() * MIS_LEGG.length)].replace(/\{nome\}/g, who)));
+  var done = false, t0 = null;
+  function close() { if (done) return; done = true; ov.remove(); setTimeout(misSeenCheck, 300); }
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { stamp.style.opacity = 1; fill.style.width = after + "%"; val.textContent = String(after); cap.style.opacity = 1; box.appendChild(card); box.appendChild(cap); setTimeout(close, 6000); return; }
+  cap.style.opacity = 0; box.appendChild(card); box.appendChild(cap);
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function frame(now) {
+    if (done) return;
+    if (t0 === null) t0 = now;
+    var tt = now - t0, k = cl((tt - 200) / 350), sc = 2.4 - 1.4 * k * k, rot = -25 + 13 * k;
+    stamp.style.opacity = tt < 200 ? 0 : (tt < 550 ? (0.4 + 0.6 * k).toFixed(2) : 1);
+    stamp.style.transform = "scale(" + sc.toFixed(2) + ") rotate(" + rot.toFixed(1) + "deg)";
+    card.style.transform = tt > 550 && tt < 800 ? "translate(" + (Math.sin((tt - 550) / 20) * 3).toFixed(1) + "px," + (Math.cos((tt - 550) / 25) * 2).toFixed(1) + "px)" : "";
+    var g = ease((tt - 1000) / 900), gw = (after - before) * g;
+    gain.style.width = gw.toFixed(2) + "%"; val.textContent = String(Math.round(before + gw));
+    plus.style.opacity = tt > 1000 && tt < 2200 ? Math.min(1, (tt - 1000) / 200).toFixed(2) : 0;
+    plus.style.transform = "translateY(" + (-cl((tt - 1000) / 1200) * 14).toFixed(1) + "px)";
+    if (tt > 2000) cap.style.opacity = 1;
+    if (tt < 7000) requestAnimationFrame(frame); else close();            // scena + frase da leggere, poi si chiude (o toccando)
+  }
+  requestAnimationFrame(frame);
 }
 function samePair(c, grp) {
   var m = c.members;
