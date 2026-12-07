@@ -124,6 +124,9 @@ textarea.bio{font-family:inherit;font-size:1rem;min-height:120px;background:var(
 .fh .sc{margin-left:auto;color:var(--accent)}
 .cr{display:flex;align-items:center;gap:8px;font-size:.9rem;padding:6px 0 0 40px}
 .cr .x2{margin-left:auto;background:none;border:0;color:var(--muted);padding:4px 8px;font-size:1rem}
+.panhd{margin:6px 0 0 40px}
+.cr.panrow{flex-wrap:nowrap;padding-top:2px}
+.cr.panrow>span{flex:1;min-width:0}
 .panel{margin-top:8px;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--border)}
 .opt{display:flex;align-items:center;gap:10px;width:100%;padding:10px;margin-top:6px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);text-align:left;font-weight:600;font-size:.95rem}
 .opt .s{margin-left:auto;color:var(--accent);white-space:nowrap}
@@ -1022,7 +1025,24 @@ var LEGG_MARSC = [
   "Al Lago dei Gabbiani qualcosa galleggia. E non è un marscione.",
   "Salamella, peperoni e cipolle: al Lago dei Gabbiani, il giorno dopo si cammina piano e ci si siede con cautela.",
   "Luca il Gigante sullo scooter carico di formaggini: il Lago dei Gabbiani ha il suo eroe.",
-  "Al Lago dei Gabbiani si arrossano gli occhi per il sole, e qualcos'altro per i peperoni."
+  "Al Lago dei Gabbiani si arrossano gli occhi per il sole, e qualcos'altro per i peperoni.",
+  // temporale di trote e salmerini salmonati (aneddoti del 7.12.2026)
+  "«Attenzione, attenzione: temporale di trote in arrivo!» Tradotto: è arrivato il camion della piscicoltura.",
+  "L'altoparlante annuncia il temporale di trote. Le trote, appena scese dal camion, cercano ancora il mangime.",
+  "Temporale di trote: l'unico evento meteo in cui il pescatore apre l'ombrello per non prendersi i pesci in testa.",
+  "Pesce pollo in arrivo: cresciuto a crocchette in vasca, catturato da un eroe in camicia a quadri.",
+  "Quando l'altoparlante grida «temporale di trote», anche lo specialino si sente un campione del mondo.",
+  "Trote immesse alle 10, pescate alle 10:05. Al Lago dei Gabbiani l'unico che fatica è il camion.",
+  "Il pesce pollo non ha mai visto una mosca in vita sua, solo pellet. Lanciagli un pellet.",
+  "Meteo al Lago dei Gabbiani: cielo sereno, temporale di trote dalle 9, probabilità di luganighe al 100%.",
+  "Il salmerino salmonato: specie sconosciuta in natura, conosciutissima dal camion delle immissioni.",
+  "Salmerino salmonato: metà salmerino, metà salmone, cento per cento fantasia della piscicoltura.",
+  "Se trovi il salmerino salmonato in un libro di biologia, non è un libro di biologia: è il catalogo della piscicoltura.",
+  "Darwin non ha mai visto un salmerino salmonato. Il Lago dei Gabbiani ne ha un camion pieno.",
+  "Salmerino salmonato: rosa fuori, rosa dentro, e un torrente non l'ha mai visto.",
+  "Hai preso un salmerino salmonato? Complimenti: hai pescato un'invenzione.",
+  "Il salmerino salmonato non è in nessun elenco delle specie. Solo nella lista della spesa del Lago dei Gabbiani.",
+  "Il salmerino salmonato è l'unico pesce che, invece di un certificato di nascita, ha la bolla di consegna."
 ];
 // Frasi degli aneddoti del gruppo (archivio nel progetto, claude/aneddoti.md): [testo, protagonisti separati da virgola; vuoto = frase di gruppo]
 // Le personali escono anche nelle catture e nei biscotti del protagonista; tutte escono sotto il banner.
@@ -1909,6 +1929,55 @@ function fishSvg(name) {
     '<circle cx="' + a.e[0] + '" cy="' + a.e[1] + '" r="2.4" fill="#fff"/><circle cx="' + (a.e[0] + 0.6) + '" cy="' + a.e[1] + '" r="1.1" fill="#111"/></svg>';
   return w.firstChild;
 }
+// ---------- PANINI (solo negli eventi col marscione): conteggio per la gloria, nessun punto ----------
+// ev.panini[giorno] = [{ id, who, fill, pep, cip, t, at }], record pan:evento:giorno:id (come le catture: li segnano il pescatore, il suo gruppo e gli amministratori)
+var PAN_FILL = [["cotoletta", "Cotoletta", "alla cotoletta"], ["luganiga", "Luganiga", "alla luganiga"], ["salame", "Salame", "al salame"], ["carnesecca", "Carne secca", "alla carne secca"]];
+function panFill(k) { return PAN_FILL.filter(function (x) { return x[0] === k; })[0] || PAN_FILL[0]; }
+// «alla luganiga con peperoni e cipolle», «al salame senza peperoni n\u00e9 cipolle», «alla cotoletta con peperoni, senza cipolle»
+function panDesc(p) {
+  var f = panFill(p.fill)[2];
+  if (p.pep && p.cip) return f + " con peperoni e cipolle";
+  if (!p.pep && !p.cip) return f + " senza peperoni n\u00e9 cipolle";
+  return f + (p.pep ? " con peperoni, senza cipolle" : " senza peperoni, con cipolle");
+}
+function panList(ev, d) { return (ev.panini && ev.panini[d]) || []; }
+// frasi che compaiono per un attimo quando si segna un panino ({chi}, {panino})
+var PAN_MSG = [
+  "{chi} addenta un panino {panino}. Il marscione pu\u00f2 aspettare.",
+  "Panino {panino} per {chi}. Luca il Gigante approva con un cenno della testa.",
+  "{chi} ha appena preso il pesce pi\u00f9 facile della giornata: un panino {panino}.",
+  "Un altro panino per {chi}, {panino}. La canna intanto riposa.",
+  "{chi} e il panino {panino}: la cattura pi\u00f9 sicura del Lago dei Gabbiani.",
+  "Panino {panino}: {chi} mangia, i pesci tirano un sospiro di sollievo.",
+  "{chi} ha scelto un panino {panino}. Domani si sapr\u00e0 se era una buona idea.",
+  "Segnato: panino {panino} per {chi}, lo specialino della pausa pranzo.",
+  "{chi} addenta un panino {panino}. Se il marscione non abbocca, almeno abbocca lui.",
+  "Panino {panino} per {chi}: zero punti, soddisfazione al cento per cento.",
+  "{chi} ha dichiarato guerra alla fame con un panino {panino}. La fame ha perso.",
+  "Luca il Gigante prepara, {chi} divora: panino {panino}."
+];
+var PAN_MSG_PC = [                                                          // solo con peperoni e cipolle
+  "{chi}: panino {panino}. Chi stanotte dorme in tenda con lui \u00e8 avvisato.",
+  "Peperoni e cipolle insieme: {chi} ha scelto la via del fuoco. Il bagno \u00e8 gi\u00e0 stato avvisato."
+];
+var PAN_MSG_NO = [                                                          // solo senza peperoni n\u00e9 cipolle
+  "{chi} prende il panino {panino}. Un purista. O un fifone."
+];
+var PAN_LAST = "";
+function panPhrase(p) {
+  var l = PAN_MSG.concat(p.pep && p.cip ? PAN_MSG_PC : !p.pep && !p.cip ? PAN_MSG_NO : []), t;
+  for (var k = 0; k < 5; k++) { t = l[Math.floor(Math.random() * l.length)]; if (t !== PAN_LAST) break; }   // mai la stessa due volte di fila
+  PAN_LAST = t;
+  return t.replace(/\{chi\}/g, p.who).replace(/\{panino\}/g, panDesc(p));
+}
+// la frase compare in basso per qualche secondo (solo sul telefono di chi segna il panino)
+function panToast(p) {
+  var old = document.querySelector(".congrats"); if (old) old.remove();
+  var d = el("div", "congrats panmsg", "\ud83e\udd6a " + panPhrase(p)); d.setAttribute("role", "status");
+  d.onclick = function () { d.remove(); };
+  document.body.appendChild(d);
+  setTimeout(function () { if (d.parentNode) d.remove(); }, 4500);
+}
 // pop-up di complimenti dopo l'inserimento di una cattura (solo sul telefono di chi inserisce)
 function congrats(nome) {
   var old = document.querySelector(".congrats"); if (old) old.remove();
@@ -2378,6 +2447,7 @@ function syncBuild() {
     Object.keys(ev.days || {}).forEach(function (d) { var dr = { turns: turnsOf(ev, d) }; if (contTurn(ev, d, 0)) dr.cont = 1; m["day:" + ev.id + ":" + d] = JSON.stringify(dr); });
     Object.keys(ev.catches || {}).forEach(function (d) { (ev.catches[d] || []).forEach(function (c) { if (c.id) m["catch:" + ev.id + ":" + d + ":" + c.id] = JSON.stringify(c); }); });
     Object.keys(ev.cookies || {}).forEach(function (d) { (ev.cookies[d] || []).forEach(function (c) { if (c.id) m["ck:" + ev.id + ":" + d + ":" + c.id] = JSON.stringify(c); }); });
+    Object.keys(ev.panini || {}).forEach(function (d) { (ev.panini[d] || []).forEach(function (c) { if (c.id) m["pan:" + ev.id + ":" + d + ":" + c.id] = JSON.stringify(c); }); });   // panini (eventi col marscione)
     Object.keys(ev.steps || {}).forEach(function (d) { Object.keys(ev.steps[d] || {}).forEach(function (n) { m["step:" + ev.id + ":" + d + ":" + n] = JSON.stringify({ n: ev.steps[d][n] }); }); });
     Object.keys(ev.duels || {}).forEach(function (d) { (ev.duels[d] || []).forEach(function (du) { if (du.id) m["duel:" + ev.id + ":" + d + ":" + du.id] = JSON.stringify(du); }); });
     Object.keys(ev.book || {}).forEach(function (id) { m["ntf:" + ev.id + ":" + id] = JSON.stringify(ev.book[id]); });   // libro dell'evento (lo scrive solo lo script)
@@ -2499,7 +2569,7 @@ function syncPut(r) {
     if (r.d) delete sd[nm]; else sd[nm] = v.n;
     return;
   }
-  var coll = t === "catch" ? "catches" : "cookies";
+  var coll = t === "catch" ? "catches" : t === "pan" ? "panini" : "cookies";
   if (!ev2[coll]) ev2[coll] = {};
   var arr = ev2[coll][d] || [], idx = arr.findIndex(function (c) { return c.id === p[3]; });
   if (r.d) { if (idx >= 0) arr.splice(idx, 1); }
@@ -2508,7 +2578,7 @@ function syncPut(r) {
 }
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
-  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13 };
+  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14 };
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
     return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
@@ -2577,7 +2647,7 @@ function syncNow() {
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
   function pending() {
-    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13 };
+    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14 };
     Object.keys(meta.recs).forEach(function (k) {
       var r = meta.recs[k];
       if (!r.sent) out.push(r.d ? { k: k, u: r.u, d: 1 } : { k: k, u: r.u, d: 0, v: cur[k] });
@@ -3331,7 +3401,12 @@ var MARSC_CATTURE = [
   "{chi} ha preso {pesce}! Luca il Gigante parte in scooter a prendere i rifornimenti.",
   "{pesce} per {chi}: si festeggia con salamella, peperoni e cipolle.",
   "{chi} ha preso {pesce}! Luca il Gigante arriva in scooter con un formaggino come premio.",
-  "{pesce} per {chi}! Al Lago dei Gabbiani si festeggia: salamella per tutti e carta igienica per domani."
+  "{pesce} per {chi}! Al Lago dei Gabbiani si festeggia: salamella per tutti e carta igienica per domani.",
+  // temporale di trote e salmerini salmonati (aneddoti del 7.12.2026)
+  "{chi} ha preso {pesce} durante il temporale di trote. Merito suo o del camion?",
+  "{pesce} per {chi}! L'altoparlante si complimenta, la piscicoltura ringrazia.",
+  "{chi} ha preso {pesce}. Speriamo non sia un salmerino salmonato: quelli non contano nemmeno per Darwin.",
+  "{pesce} per {chi}! Se è un salmerino salmonato, portalo al museo delle specie inventate."
 ];
 function pushPhrase(who, fish, pts, ev) {
   if (evMarsc(ev) && Math.random() < 1 / 3)
@@ -4535,6 +4610,7 @@ var BK_KIND = {
   cattura: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Cattura" },
   vigilia: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Vigilia" },
   messaggio: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Messaggio degli admin" },
+  panino: { draw: bkDry, pal: "dry", lbl: "Mosca secca", what: "Panino" },
   sorpasso: { draw: bkStreamer, pal: "str", lbl: "Streamer", what: "Sorpasso" },
   duello: { draw: bkStreamer, pal: "str", lbl: "Streamer", what: "Guadino di sfida" },
   cambio: { draw: bkStreamer, pal: "str", lbl: "Streamer", what: "Cambio coppie" },
@@ -4591,6 +4667,11 @@ function bookItems(ev) {
       out.push({ k: "biscotto", at: bkCookieAt(c, d), d: d, title: "Biscotto della fortuna" + (who ? " · " + who : ""), body: c.text || "", tag: tg.t, pm: tg.pm, empty: c.kind === "msg" && !c.text });
     });
   });
+  Object.keys(ev.panini || {}).forEach(function (d) {                // panini (eventi col marscione)
+    (ev.panini[d] || []).forEach(function (p) {
+      out.push({ k: "panino", at: Number(p.at) || parse(d).getTime() + 12 * 3600000, d: d, title: "Panino \u00b7 " + p.who, body: p.who + " ha mangiato un panino " + panDesc(p) + "." });
+    });
+  });
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
@@ -4598,7 +4679,7 @@ function bookBox(ev) {
   var items = bookItems(ev), seen = (lsGet(K_BOOK) || {})[ev.id] || 0, opened = !!BK.open[ev.id];
   var sec = el("div", "card bk");
   sec.appendChild(el("div", "t", "📖 Libro dell’evento"));
-  sec.appendChild(el("p", "note", "Ogni notifica e ogni biscotto della fortuna dell’evento finisce qui dentro, appeso a un’esca. Le prove di tutto quello che è successo (e che qualcuno negherà)."));
+  sec.appendChild(el("p", "note", "Ogni notifica, ogni biscotto della fortuna e ogni panino dell’evento finisce qui dentro, appeso a un’esca. Le prove di tutto quello che è successo (e che qualcuno negherà)."));
   var box = el("div", "bkbox" + (opened ? " open" : ""));
   box.setAttribute("role", "button"); box.tabIndex = 0;
   box.setAttribute("aria-label", "Apri il libro dell’evento"); box.setAttribute("aria-expanded", opened ? "true" : "false");
@@ -4651,7 +4732,7 @@ function bookBox(ev) {
   if (opened) { var m0 = lsGet(K_BOOK) || {}; m0[ev.id] = Date.now(); lsSet(K_BOOK, m0); }
   sec.appendChild(box); sec.appendChild(close);
   var lg = el("div", "bklegend");
-  [["Mosca secca", "catture, vigilia, messaggi", bkDry(BK_PAL.dry[0])], ["Streamer", "sorpassi, duelli, cambio coppie", bkStreamer(BK_PAL.str[0])], ["Ninfa", "biscotti della fortuna", bkNymph(BK_PAL.nym[0])]].forEach(function (x) {
+  [["Mosca secca", "catture, vigilia, messaggi, panini", bkDry(BK_PAL.dry[0])], ["Streamer", "sorpassi, duelli, cambio coppie", bkStreamer(BK_PAL.str[0])], ["Ninfa", "biscotti della fortuna", bkNymph(BK_PAL.nym[0])]].forEach(function (x) {
     var s = el("span"); s.innerHTML = x[2]; s.appendChild(el("b", "", x[0])); s.appendChild(document.createTextNode(" · " + x[1])); lg.appendChild(s);
   });
   sec.appendChild(lg);
@@ -5553,7 +5634,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.41.13";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.42.14";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -5590,7 +5671,8 @@ function rulesData() {
       "Pesca retrograda: \u2212" + n(PENM) + " punti rispetto alla mosca.",
       "A secca: +" + n(BONUS_SECCA) + " punti rispetto alla mosca, solo per i pesci con la casella \u201ca secca\u201d (i temoli, per cominciare). Chi va a secca ha pi\u00f9 stile e pi\u00f9 punti.",
       "Pesci speciali (" + spec.join(", ") + "): si pesano in kg, e conta come sono stati presi. \u201cMangiato\u201d: ha abboccato, cio\u00e8 ha preso l\u2019esca in bocca \u2192 punti pieni. \u201cArpionato\u201d: \u00e8 rimasto agganciato fuori dalla bocca (sul corpo, su una pinna\u2026) \u2192 \u2212" + n(PENM) + ".",
-      "Il punteggio si fissa al momento della cattura: se poi si cambiano le taglie, le catture gi\u00e0 registrate non cambiano."
+      "Il punteggio si fissa al momento della cattura: se poi si cambiano le taglie, le catture gi\u00e0 registrate non cambiano.",
+      "\ud83e\udd6a Panini: negli eventi col marscione, accanto a \u201c+ Aggiungi pesce\u201d c\u2019\u00e8 \u201cPanino\u201d. Si sceglie il ripieno (" + PAN_FILL.map(function (x) { return x[1].toLowerCase(); }).join(", ") + "), poi con o senza peperoni e con o senza cipolle. I panini non danno punti: contano solo per la gloria (e per la digestione). Li segna chi pu\u00f2 segnare le catture e finiscono nel Libro dell\u2019evento."
     ]],
     ["\ud83c\udfc6 Classifica dell\u2019evento", [
       "Totale = punti singoli + punti della squadra (+ i passi della Borghese Edition, se c\u2019\u00e8).",
@@ -5674,7 +5756,7 @@ function rulesData() {
     ["\ud83d\udcd6 Libro dell\u2019evento", [
       "Nella pagina dell\u2019evento, sotto la classifica e la chat, c\u2019\u00e8 una scatola di esche: toccandola si apre. Lo vedono tutti.",
       "Dentro c\u2019\u00e8 un\u2019esca per ogni notifica e ogni biscotto della fortuna dell\u2019evento, divise per giorno e in ordine di orario. Toccando un\u2019esca si legge cosa diceva.",
-      "Mosca secca: catture, vigilia e messaggi degli amministratori. Streamer: sorpassi, duelli e cambio coppie. Ninfa: biscotti della fortuna e avvisi delle penitenze.",
+      "Mosca secca: catture, vigilia e messaggi degli amministratori, panini. Streamer: sorpassi, duelli e cambio coppie. Ninfa: biscotti della fortuna e avvisi delle penitenze.",
       "Le catture stanno sotto il giorno e l\u2019ora in cui sono state registrate, anche se la notifica \u00e8 partita dopo (senza rete): nel dettaglio c\u2019\u00e8 scritto quando \u00e8 partita.",
       "Ci finiscono anche le notifiche personali (sorpassi, vigilia), con scritto a chi erano dirette. I pallini arancioni segnano le esche arrivate dall\u2019ultima volta che hai aperto la scatola.",
       "Le notifiche si salvano dalla versione 3.14.3 in poi: quelle partite prima non ci sono (i biscotti s\u00ec, tutti). Il libro non cambia i punti: \u00e8 la memoria storica, non il giudice."
@@ -6420,6 +6502,25 @@ function dayPairs(ev, d, pairs) {
         if (tt !== cur || c.scope === "pair") row.insertBefore(el("span", "note ckturn", (c.scope === "pair" ? "di coppia \u00b7 " : "") + "turno " + (tt + 1)), row.querySelector(".x2"));
         fr.appendChild(row);
       });
+      // panini del pescatore (tutti quelli del giorno): solo conteggio, nessun punto
+      var pans = panList(ev, d).filter(function (z) { return z.who === name; });
+      if (pans.length) {
+        fr.appendChild(el("div", "note panhd", "\ud83e\udd6a " + pans.length + (pans.length === 1 ? " panino" : " panini")));
+        pans.forEach(function (pz) {
+          var pr = el("div", "cr panrow");
+          pr.appendChild(el("span", "", "Panino " + panDesc(pz)));
+          if (canEdit) {
+            var px = el("button", "x2", "\u2715"); px.type = "button"; px.setAttribute("aria-label", "Rimuovi panino");
+            px.onclick = function () {
+              if (!confirm("Rimuovere il panino " + panDesc(pz) + " di " + name + "?")) return;
+              ev.panini[d] = panList(ev, d).filter(function (z) { return z !== pz; });
+              saveEvents(); refresh();
+            };
+            pr.appendChild(px);
+          }
+          fr.appendChild(pr);
+        });
+      }
 
       var panel = el("div", "panel"); panel.hidden = true;
       var mode = "";
@@ -6551,6 +6652,43 @@ function dayPairs(ev, d, pairs) {
         };
         panel.appendChild(ok); panel.appendChild(err);
       }
+      // panino: ripieno \u2192 peperoni \u2192 cipolle, all'ultimo tocco \u00e8 segnato
+      function stepPan() {
+        panel.innerHTML = "";
+        panel.appendChild(el("div", "note", "\ud83e\udd6a Che panino mangia " + name + "?"));
+        PAN_FILL.forEach(function (x) {
+          var b = el("button", "opt"); b.type = "button"; b.appendChild(el("span", "", x[1]));
+          b.onclick = function () { stepPep(x[0]); };
+          panel.appendChild(b);
+        });
+      }
+      function stepPep(fill) {
+        panel.innerHTML = "";
+        var back = el("button", "link", "\u2190 Indietro"); back.type = "button"; back.onclick = stepPan;
+        panel.appendChild(back);
+        panel.appendChild(el("div", "note", "Panino " + panFill(fill)[2] + ": con i peperoni?"));
+        [["Con peperoni", true], ["Senza peperoni", false]].forEach(function (x) {
+          var b = el("button", "opt"); b.type = "button"; b.appendChild(el("span", "", x[0]));
+          b.onclick = function () { stepCip(fill, x[1]); };
+          panel.appendChild(b);
+        });
+      }
+      function stepCip(fill, pep) {
+        panel.innerHTML = "";
+        var back = el("button", "link", "\u2190 Indietro"); back.type = "button"; back.onclick = function () { stepPep(fill); };
+        panel.appendChild(back);
+        panel.appendChild(el("div", "note", "E le cipolle?"));
+        [["Con cipolle", true], ["Senza cipolle", false]].forEach(function (x) {
+          var b = el("button", "opt"); b.type = "button"; b.appendChild(el("span", "", x[0]));
+          b.onclick = function () {
+            if (!ev.panini) ev.panini = {};
+            var rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), who: name, fill: fill, pep: pep, cip: x[1], t: cur, at: Date.now() };
+            (ev.panini[d] = ev.panini[d] || []).push(rec);
+            saveEvents(); refresh(); panToast(rec);
+          };
+          panel.appendChild(b);
+        });
+      }
       function toggle(m, fn) {
         if (!panel.hidden && mode === m) { panel.hidden = true; return; }
         mode = m; fn(); panel.hidden = false;
@@ -6560,7 +6698,13 @@ function dayPairs(ev, d, pairs) {
       add.onclick = function () { toggle("fish", stepFish); };
       var ck = el("button", "btn small", "\ud83e\udd60 Biscotto"); ck.type = "button";
       ck.onclick = function () { toggle("cookie", stepCookie); };
-      bar.appendChild(add); if (isAdmin()) bar.appendChild(ck);       // i biscotti arrivano da soli: a mano solo gli amministratori
+      bar.appendChild(add);
+      if (evMarsc(ev)) {                                               // panini: solo negli eventi col marscione
+        var pn = el("button", "btn small", "\ud83e\udd6a Panino"); pn.type = "button";
+        pn.onclick = function () { toggle("pan", stepPan); };
+        bar.appendChild(pn);
+      }
+      if (isAdmin()) bar.appendChild(ck);       // i biscotti arrivano da soli: a mano solo gli amministratori
       var meNow = authGet() ? authGet().who : null;
       if (name === meNow && d === today()) {                          // Guadino di sfida: solo nel proprio riquadro, una volta per evento
         if (duelUsed(ev, meNow)) fr.appendChild(el("div", "note", "\u2694\ufe0f Guadino di sfida gi\u00e0 usato in questo evento. Il prossimo duello, al prossimo evento."));
