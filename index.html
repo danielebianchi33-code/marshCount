@@ -434,7 +434,50 @@ var msgText = "";
 function $(id) { return document.getElementById(id); }
 function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function lsSet(k, v) {
+  try {
+    var str = JSON.stringify(v);
+    if (INST.keys[k]) {
+      if (stampStale()) { instReload(); return true; }                     // un'altra copia dell'app ha salvato dopo: niente sovrascritture con dati vecchi
+      if (localStorage.getItem(k) === str) return true;                    // niente di nuovo: nessun timbro (le copie non si fanno ricaricare a vicenda)
+    }
+    localStorage.setItem(k, str);
+    if (INST.keys[k]) { INST.me = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem(K_STAMP, INST.me); }
+    return true;
+  } catch (e) { return false; }
+}
+// ---------- PI\u00d9 COPIE DELL'APP SULLO STESSO TELEFONO (v 3.43.16) ----------
+// App installata + scheda del browser (o una finestra aperta da una notifica) condividono la memoria del telefono.
+// Una copia rimasta indietro non deve mai salvare i suoi dati vecchi, n\u00e9 sincronizzarsi: scambierebbe per \u00abcancellato\u00bb
+// quello che non ha ancora visto (8.12.2026: 11 catture sparite). Ogni salvataggio dei dati lascia un timbro (K_STAMP):
+// se il timbro nella memoria non \u00e8 il proprio, un'altra copia ha salvato dopo e questa si ricarica prima di fare qualsiasi cosa.
+// I salvataggi che non cambiano niente non lasciano il timbro: due copie visibili insieme non si fanno ricaricare a vicenda.
+var K_STAMP = "coppie.timbro.v1";
+var INST = { me: null, reloading: false, keys: { "coppie.v1": 1, "coppie.eventi.v1": 1, "coppie.pesci.v1": 1, "coppie.consigli.v1": 1, "coppie.missioni.v1": 1, "coppie.chat.generale.v1": 1 } };   // lo stato della sincronizzazione no: si rilegge sempre fresco (syncMeta)
+try { INST.me = localStorage.getItem(K_STAMP); if (!INST.me) { INST.me = "s" + Date.now().toString(36); localStorage.setItem(K_STAMP, INST.me); } } catch (e) {}
+function stampStale() { try { var s = localStorage.getItem(K_STAMP); return !!s && s !== INST.me; } catch (e) { return false; } }
+function instReload() {
+  if (INST.reloading) return; INST.reloading = true;
+  try { sessionStorage.setItem("coppie.ricaricata.v1", "1"); } catch (e) {}
+  try { location.reload(); } catch (e) {}
+}
+// tornando su questa copia (o se un'altra copia visibile salva) si controlla subito il timbro
+function instCheck() { if (!INST.reloading && stampStale()) instReload(); }
+try {
+  window.addEventListener("storage", function (e) { if (e.key === K_STAMP && e.newValue && e.newValue !== INST.me && !document.hidden) instReload(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) instCheck(); });
+  window.addEventListener("focus", instCheck);
+  window.addEventListener("pageshow", instCheck);
+} catch (e) {}
+// dopo la ricarica: un avviso semplice, senza battute (riguarda i dati)
+function instNotice() {
+  var f = null; try { f = sessionStorage.getItem("coppie.ricaricata.v1"); sessionStorage.removeItem("coppie.ricaricata.v1"); } catch (e) {}
+  if (!f) return;
+  var d = el("div", "congrats instmsg", "\u26a0\ufe0f L\u2019app era aperta anche in un\u2019altra finestra di questo telefono: ho ricaricato i dati pi\u00f9 recenti. Se stavi inserendo qualcosa proprio adesso, controlla che ci sia. Meglio tenere aperta una sola copia dell\u2019app.");
+  d.setAttribute("role", "alert"); d.onclick = function () { d.remove(); };
+  document.body.appendChild(d);
+  setTimeout(function () { if (d.parentNode) d.remove(); }, 9000);
+}
 
 // ---------- caricamento + migrazione ----------
 var sv = lsGet(K_PART);
@@ -2728,6 +2771,7 @@ function syncRefreshUI(applied) {
 function syncNow() {
   var cfg = syncCfg();
   if (!cfg || SYNC.busy) return Promise.resolve();
+  if (typeof stampStale === "function" && stampStale()) { instReload(); return Promise.resolve(); }   // un'altra copia dell'app ha salvato dopo: prima si ricarica
   if (typeof navigator !== "undefined" && navigator.onLine === false) { setSyncStatus("off"); return Promise.resolve(); }
   SYNC.busy = true; setSyncStatus("sync");
   var meta = syncMeta(), applied = 0, first = !meta.joined;
@@ -5740,7 +5784,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.43.15";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.43.16";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6994,6 +7038,7 @@ try { RK.snap = rankSnapshot(); } catch (e) {}
 imgInit();                                                              // foto da IndexedDB (e trasloco dal localStorage)
 startSync();
 setTimeout(pushRefresh, 3000);
+setTimeout(function () { try { instNotice(); } catch (e) {} }, 0);       // avviso dopo la ricarica per un'altra copia aperta (dopo il primo disegno)
 render();
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", function () {
