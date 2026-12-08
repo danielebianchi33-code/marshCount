@@ -33,6 +33,8 @@ button{font-family:inherit;font-size:1rem}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 label.f{display:block;font-weight:600;margin:16px 0 6px}
 input[type=text],input[type=date],input[type=email],input[type=time]{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);min-width:0}
+.nmfix .nmrow{margin-top:10px}
+.nmfix select{width:100%;margin:4px 0 8px}
 .card{padding:14px;background:var(--card);border:1px solid var(--border);border-radius:12px;margin-top:10px}
 .card.tap{cursor:pointer}
 .card .t{font-weight:600;font-size:1.05rem}
@@ -1706,6 +1708,96 @@ function drawAnim(ev, d, groups) {
   requestAnimationFrame(frame);
 }
 
+// ---------- UNISCI NOMI: un nome dell'evento che non è più tra i partecipanti (es. dopo un cambio di nome nel profilo) ----------
+// I nomi stanno in: players, soloOrder, days, turns, catches/cookies/panini (who, members), steps (chiavi), duels (a, b, ga, gb), awards, cups.
+var NM_PARTS = ["players", "soloOrder", "days", "turns", "catches", "cookies", "panini", "steps", "duels", "awards", "cups"];
+function nmNames(ev) {
+  var out = {};
+  function add(n) { if (typeof n === "string" && n) out[n] = 1; }
+  function deep(x) { if (Array.isArray(x)) x.forEach(deep); else add(x); }   // elenchi di nomi o di gruppi
+  deep(ev.players || []); deep(ev.soloOrder || []);
+  Object.keys(ev.days || {}).forEach(function (d) { deep(ev.days[d]); });
+  Object.keys(ev.turns || {}).forEach(function (d) { deep(ev.turns[d]); });
+  ["catches", "cookies", "panini"].forEach(function (k) {
+    Object.keys(ev[k] || {}).forEach(function (d) { (ev[k][d] || []).forEach(function (c) { add(c.who); deep(c.members || []); }); });
+  });
+  Object.keys(ev.steps || {}).forEach(function (d) { Object.keys(ev.steps[d] || {}).forEach(add); });
+  Object.keys(ev.duels || {}).forEach(function (d) { (ev.duels[d] || []).forEach(function (du) { add(du.a); add(du.b); deep(du.ga || []); deep(du.gb || []); }); });
+  Object.keys(ev.awards || {}).forEach(function (d) { Object.keys(ev.awards[d] || {}).forEach(function (k) { add(ev.awards[d][k]); }); });
+  Object.keys(ev.cups || {}).forEach(function (k) { add(ev.cups[k]); });
+  return Object.keys(out);
+}
+// nomi dell'evento che non sono più tra i partecipanti
+function nmOrphans(ev) { var all = state.names.filter(Boolean); return nmNames(ev).filter(function (n) { return all.indexOf(n) < 0; }); }
+// l'unione è sicura? (mai i due nomi nello stesso turno, negli stessi passi o nello stesso duello: i punti si conterebbero due volte)
+function nmConflict(ev, from, to) {
+  var msg = "";
+  Object.keys(ev.days || {}).sort().forEach(function (d) {
+    turnsOf(ev, d).forEach(function (groups, t) {
+      var flat = [].concat.apply([], groups || []);
+      if (!msg && flat.indexOf(from) >= 0 && flat.indexOf(to) >= 0) msg = "Il giorno " + shortDate(d) + ", turno " + (t + 1) + ", ci sono sia \u00ab" + from + "\u00bb sia \u00ab" + to + "\u00bb.";
+    });
+    var stp = (ev.steps && ev.steps[d]) || {};
+    if (!msg && stp[from] !== undefined && stp[to] !== undefined) msg = "Il giorno " + shortDate(d) + " ci sono passi registrati sia per \u00ab" + from + "\u00bb sia per \u00ab" + to + "\u00bb.";
+    duelsOf(ev, d).forEach(function (du) {
+      if (!msg && [du.a, du.b].indexOf(from) >= 0 && [du.a, du.b].indexOf(to) >= 0) msg = "Il giorno " + shortDate(d) + " c\u2019\u00e8 un Guadino di sfida tra \u00ab" + from + "\u00bb e \u00ab" + to + "\u00bb.";
+    });
+  });
+  return msg;
+}
+// sostituisce il nome in tutto l'evento (valori uguali al nome e chiavi dei passi); chat e Libro non si toccano
+function nmMerge(ev, from, to) {
+  function walk(x) {
+    if (Array.isArray(x)) { for (var i = 0; i < x.length; i++) { if (x[i] === from) x[i] = to; else if (x[i] && typeof x[i] === "object") walk(x[i]); } return; }
+    if (!x || typeof x !== "object") return;
+    Object.keys(x).forEach(function (k) {
+      var v = x[k];
+      if (v === from) x[k] = to; else if (v && typeof v === "object") walk(v);
+    });
+  }
+  NM_PARTS.forEach(function (k) { if (ev[k]) walk(ev[k]); });
+  Object.keys(ev.steps || {}).forEach(function (d) {
+    var st = ev.steps[d];
+    if (st && st[from] !== undefined) { st[to] = st[from]; delete st[from]; }
+  });
+  ["players", "soloOrder"].forEach(function (k) {                          // niente doppioni
+    if (Array.isArray(ev[k])) ev[k] = ev[k].filter(function (n, i, a) { return a.indexOf(n) === i; });
+  });
+}
+// salva senza passare dal controllo dei sorpassi (rankCheck): l'unione non deve mandare notifiche
+function nmSave() {
+  lsSave(K_EV, events); scheduleSync();
+  try { RK.snap = rankSnapshot(); } catch (e) {}
+}
+// riquadro per gli amministratori, solo se nell'evento ci sono nomi da sistemare
+function nmBox(ev) {
+  var orph = nmOrphans(ev); if (!isAdmin() || !orph.length) return null;
+  var all = state.names.filter(Boolean);
+  var box = el("div", "card nmfix");
+  box.appendChild(el("div", "t", "\ud83e\udde9 Nomi da sistemare"));
+  box.appendChild(el("p", "note", "In questo evento compaiono nomi che non sono pi\u00f9 tra i partecipanti, per esempio dopo un cambio di nome nel profilo. Finch\u00e9 non li unisci, i loro punti restano separati in classifica."));
+  orph.forEach(function (o) {
+    var row = el("div", "nmrow");
+    var lb = el("label", "f", "\u00ab" + o + "\u00bb \u00e8:"); var sel = el("select"); sel.id = "nm-" + o.replace(/[^\w]/g, "_"); lb.htmlFor = sel.id;
+    var guess = all.filter(function (n) { return o.toLowerCase().indexOf(n.toLowerCase()) >= 0 || n.toLowerCase().indexOf(o.toLowerCase()) >= 0; });
+    var o0 = el("option", "", "Scegli il partecipante\u2026"); o0.value = ""; sel.appendChild(o0);
+    all.forEach(function (n) { var op = el("option", "", n); op.value = n; if (guess.length === 1 && guess[0] === n) op.selected = true; sel.appendChild(op); });
+    var bt = el("button", "btn small", "Unisci"); bt.type = "button";
+    var msg = el("p", "note"); msg.setAttribute("role", "status");
+    bt.onclick = function () {
+      var to = sel.value;
+      if (!to) { msg.textContent = "Scegli prima a quale partecipante appartiene \u00ab" + o + "\u00bb."; return; }
+      var c = nmConflict(ev, o, to);
+      if (c) { msg.textContent = "Non si pu\u00f2 unire: " + c + " I punti si conterebbero due volte, quindi questo caso va sistemato a parte."; return; }
+      if (!confirm("Unire \u00ab" + o + "\u00bb a \u00ab" + to + "\u00bb in tutto l\u2019evento \u00ab" + ev.name + "\u00bb?\n\nCoppie, catture, biscotti, panini, passi, duelli, premi e coppe passeranno a " + to + ". Non si pu\u00f2 annullare.")) return;
+      nmMerge(ev, o, to); nmSave();
+      var y = window.scrollY; render(); window.scrollTo(0, y);
+    };
+    row.appendChild(lb); row.appendChild(sel); row.appendChild(bt); row.appendChild(msg);
+    box.appendChild(row);
+  });
+  return box;
+}
 function renderEvent(app) {
   var ev = events.filter(function (x) { return x.id === view.id; })[0];
   if (!ev) { go("home"); return; }
@@ -1735,6 +1827,7 @@ function renderEvent(app) {
     if (npl0 === 5 && ev.mode5 === "3v2") app.appendChild(el("p", "note", "Formato 3 contro 2: a ogni turno ci sono un trio e una coppia. In 5 turni ognuno sta 2 volte in coppia e 3 volte in trio, e le squadre non si ripetono finché non sono uscite tutte. Nel punteggio di squadra ogni pesce vale \u00d71,5 per la coppia e \u00d71 per il trio." + (all.length < 5 ? " Poiché l\u2019evento dura meno di 5 giorni, il pulsante \u201cCambia squadre\u201d di ogni giornata passa al turno successivo e mantiene i punti già inseriti." : "")));
     else if (npl0 === 5) app.appendChild(el("p", "note", "Con 5 partecipanti ci sono 2 coppie e uno da solo. Chi pesca da solo cambia a ogni turno e può ripetersi solo dopo che lo sono stati tutti e 5." + (all.length < 5 ? " Poiché l\u2019evento dura meno di 5 giorni, il pulsante \u201cCambia coppie\u201d di ogni giornata passa al turno successivo e mantiene i punti già inseriti." : "")));
   }
+  var nmb = nmBox(ev); if (nmb) app.appendChild(nmb);                      // nomi da sistemare (solo amministratori)
   var st0 = standings(ev);
   var rc = el("div", "card tap");
   rc.appendChild(el("div", "t", "\ud83d\udcca Classifica"));
@@ -2409,7 +2502,7 @@ function renderProfile(app) {
   var l3 = el("label", "f", "Descrizione"); l3.htmlFor = "pdesc";
   var t = el("textarea", "bio"); t.id = "pdesc"; t.value = bio.desc; t.placeholder = "Due righe su di lui o su di lei\u2026";
   t.oninput = function () { bio.desc = t.value; savePart(); };
-  var nt = el("p", "note", "Se cambi il nome, i giorni già sorteggiati e le catture già inserite restano con il nome precedente.");
+  var nt = el("p", "note", "Se cambi il nome, i giorni già sorteggiati e le catture già inserite restano con il nome precedente: per unirli usa \u201c\ud83e\udde9 Nomi da sistemare\u201d nella pagina dell\u2019evento. Attenzione: il nome deve restare uguale a quello con cui questa persona fa il login, altrimenti non potr\u00e0 pi\u00f9 registrare pesci n\u00e9 panini.");
   var ok = el("button", "btn main", "Fatto"); ok.style.marginTop = "20px";
   ok.onclick = function () { profEdit = false; render(); window.scrollTo(0, 0); };
   [l1, n, nt, l2, f, l3, t, skEditor(bio), ok].forEach(function (x) { app.appendChild(x); });
@@ -5647,7 +5740,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.42.15";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.43.15";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
