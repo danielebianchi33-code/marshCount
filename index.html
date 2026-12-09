@@ -56,6 +56,11 @@ input[type=text],input[type=date],input[type=email],input[type=time]{width:100%;
 .note{color:var(--muted);font-size:.85rem;margin:8px 0 0}
 details{margin-top:26px;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:4px 14px 14px}
 summary{font-weight:600;padding:12px 0;cursor:pointer}
+.yeargrp{border-top:1px solid var(--border);margin-top:6px}
+.yeargrp>summary{padding:10px 0}
+.qcatch{margin:4px 0 14px}
+.fisher{scroll-margin-top:14px}                                    /* \u00ab\ud83d\udc1f Aggiungi cattura\u00bb: il nome resta visibile */
+.qcatch .qpick{margin-top:8px}
 textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text)}
 .sec{margin-top:28px}
 .cr{flex-wrap:wrap}
@@ -69,6 +74,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;font-family:ui
 .cdown{margin:8px 0 0;font-weight:700;color:var(--accent)}
 .walk{margin-top:12px;padding:10px 12px;border:1px dashed var(--border);border-radius:12px;background:var(--bg)}
 .walk .wt{font-weight:700}
+.borgtag{display:inline-block;margin:0 0 12px;padding:4px 10px;border:1px dashed var(--border);border-radius:999px;background:var(--bg);font-size:.85rem;font-weight:600}
 .walk input{width:7.5em;flex:none}
 .walk .hrow span{flex:1}
 .seg .btn{flex:1;padding:10px 8px}
@@ -975,6 +981,16 @@ function pairsBlock(pairs) {
 // ---------- HOME ----------
 // Sezione comprimibile (stesso aspetto di Backup e Sincronizzazione): lo stato (aperto/chiuso) si ricorda su questo telefono. All'inizio sono tutte aperte.
 var K_FOLD = "coppie.pieghe.v1";
+// gruppo di un anno di eventi passati: aperto quello in corso, chiusi gli altri; il telefono ricorda le scelte
+var K_YEARS = "coppie.anni.aperti.v1";
+function yearGroup(y, list, evCard) {
+  var st = lsGet(K_YEARS) || {}, d = el("details", "yeargrp");
+  d.open = y in st ? !!st[y] : y === today().slice(0, 4);
+  d.appendChild(el("summary", "", "\ud83d\uddc2\ufe0f " + y + " \u00b7 " + list.length + (list.length === 1 ? " evento passato" : " eventi passati")));
+  list.forEach(function (ev) { evCard(ev, d); });
+  d.addEventListener("toggle", function () { var m = lsGet(K_YEARS) || {}; m[y] = d.open; lsSet(K_YEARS, m); });
+  return d;
+}
 function fold(key, sec) {
   var st = lsGet(K_FOLD) || {}, d = el("details", "fold");
   d.open = key in st ? !!st[key] : true;
@@ -1254,12 +1270,16 @@ function leggTxt() {
   if (LEGG_M === null) {
     var r = Math.random(), on = marscOn();
     if (on && r < 1 / 3) {
-      var mp = LEGG_MARSC.concat(ANED_MARSC.map(function (x) { return x[0]; }));
+      var enm = events.filter(function (x) { return x.start <= today() && today() <= x.end && evMarsc(x); })[0] || null;
+      var mp = LEGG_MARSC.filter(function (x) { return riverFits(x, enm); }).concat(ANED_MARSC.map(function (x) { return x[0]; }));
       LEGG_M = mp[Math.floor(Math.random() * mp.length)];
     } else if (r < (on ? 2 / 3 : 1 / 3)) {
       var at = ANED.map(function (x) { return x[0]; });
       LEGG_M = notifPick("ab", at, at.map(function (x, i) { return i; }));
-    } else LEGG_M = "";
+    } else {
+      var en = events.filter(function (x) { return x.start <= today() && today() <= x.end; })[0] || null;   // evento in corso: frasi adatte
+      LEGG_M = phraseFits(LEGG[LEGG_I], en) ? "" : pickFit(LEGG, en);
+    }
   }
   return LEGG_M || LEGG[LEGG_I];
 }
@@ -1286,14 +1306,21 @@ function renderHome(app) {
   sec.appendChild(el("h2", "", "📅 Eventi"));
   if (isAdmin()) { nb.style.marginBottom = "10px"; sec.appendChild(nb); }      // il pulsante sta all'inizio della sezione
   if (!events.length) sec.appendChild(el("p", "note", "Ancora nessun evento."));
-  events.slice().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).forEach(function (ev) {
+  // in corso e futuri in cima; i passati (ultimo giorno prima di oggi) raggruppati per anno di inizio, dal pi\u00f9 recente
+  var td = today(), years = {};
+  function evCard(ev, box) {
     var tot = range(ev.start, ev.end).length, done = Object.keys(ev.days).length;
     var c = el("div", "card tap");
     c.appendChild(el("div", "t", ev.name));
     c.appendChild(el("div", "m", shortDate(ev.start) + " \u2192 " + shortDate(ev.end) + " \u00b7 " + done + "/" + tot + " giorni con coppie" + ((ev.fish || []).length ? " \u00b7 " + ev.fish.length + (ev.fish.length === 1 ? " pesce" : " pesci") : "")));
     c.onclick = function () { go("event", ev.id); };
-    sec.appendChild(c);
+    box.appendChild(c);
+  }
+  events.slice().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).forEach(function (ev) {
+    if (ev.end >= td) evCard(ev, sec);
+    else (years[ev.start.slice(0, 4)] = years[ev.start.slice(0, 4)] || []).push(ev);
   });
+  Object.keys(years).sort().reverse().forEach(function (y) { sec.appendChild(yearGroup(y, years[y], evCard)); });
   app.appendChild(fold("eventi", sec));
   app.appendChild(fold("chatg", chatGenBox()));                                    // chat generale (fuori dagli eventi)
   app.appendChild(fold("shame", shameBox()));                                      // Wall of shame
@@ -1384,7 +1411,7 @@ function renderNew(app) {
       if (!hoursOk(oh)) { err.textContent = "Controlla l\u2019orario: l\u2019ora di fine deve venire dopo quella di inizio."; return; }
       ev.hours = {}; ev.hours[rg[0]] = oh;
     }
-    if (abc.checked) ev.borghese = true;                                         // Alessandro Borghese Edition
+    if (abc.checked && !evMarsc(ev)) ev.borghese = true;                                         // Reinhold Messner Edition
     events.push(ev); saveEvents(); go("event", ev.id);
   };
   var ids = [];
@@ -1414,13 +1441,19 @@ function renderNew(app) {
     var oneDay = s.value && s.value === e.value, aw = awDraft.allWith && awTurns(pls.length) > 0;
     one.style.display = oneDay && !aw ? "" : "none";
   }
-  var abl = el("label", "pick"); abl.style.marginTop = "14px";                  // Alessandro Borghese Edition: per ora solo la casella
-  var abc = el("input"); abc.type = "checkbox"; abc.id = "abchk";
-  var abw = el("div"); abw.appendChild(el("span", "", "Alessandro Borghese Edition"));
+  var abl = el("div", "pick"); abl.style.marginTop = "14px"; abl.style.cursor = "default";   // Reinhold Messner Edition: si spunta solo toccando la casella
+  var abc = el("input"); abc.type = "checkbox"; abc.id = "abchk"; abc.style.cursor = "pointer"; abc.setAttribute("aria-label", "Reinhold Messner Edition");
+  var abw = el("div"); abw.appendChild(el("span", "", "Reinhold Messner Edition"));
   var abn = el("div", "note", "Una sorpresa che si scopre solo a fine giornata, in classifica. Fino ad allora: acqua in bocca."); abn.style.margin = "2px 0 0";
   abw.appendChild(abn); abl.appendChild(abc); abl.appendChild(abw);
   var l4 = el("label", "f", "Pesci pescabili (opzionale)");
-  var pk = fishPicker(ids, function () {}, false);
+  var abx = el("div", "note", "Non disponibile con il marscione tra i pesci."); abx.style.margin = "2px 0 0"; abx.style.display = "none"; abw.appendChild(abx);
+  function updAb() {                                                            // col marscione la Reinhold Messner Edition non si pu\u00f2 scegliere
+    var mz = evMarsc({ fish: ids });
+    abc.disabled = mz; if (mz) abc.checked = false;
+    abl.style.opacity = mz ? ".55" : ""; abx.style.display = mz ? "" : "none";
+  }
+  var pk = fishPicker(ids, function () { updAb(); }, false);
   [l1, n, l2, s, l3, e, l0, nt0, pp, mbox, awBox, one, abl, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
   updOne();
 }
@@ -1686,7 +1719,7 @@ function drawAnim(ev, d, groups) {
   var pairsOnly = groups.every(function (g) { return g.length === 2; });
   var cap = el("div", "duelcap");
   cap.appendChild(el("div", "t", "🎲 " + (pairsOnly ? "Coppie sorteggiate!" : "Squadre sorteggiate!")));
-  cap.appendChild(el("div", "note", (d === today() ? "" : "Per " + longDate(d) + ". ") + DRAW_LEGG[Math.floor(Math.random() * DRAW_LEGG.length)]));   // frase leggendaria
+  cap.appendChild(el("div", "note", (d === today() ? "" : "Per " + longDate(d) + ". ") + pickFit(DRAW_LEGG, ev)));   // frase leggendaria (adatta all'evento)
   var done = false, t0 = null;
   function close() { if (done) return; done = true; ov.remove(); }
   ov.onclick = close;
@@ -1841,7 +1874,51 @@ function nmBox(ev) {
   });
   return box;
 }
+// ---------- AGGIUNGI CATTURA IN CIMA ALL'EVENTO (v 3.45.17) ----------
+// Pulsante pi\u00f9 visibile per lo stesso \u00ab+ Aggiungi pesce\u00bb dei riquadri: porta al riquadro del pescatore nel turno in corso e lo apre.
+// Stessi permessi: ognuno per s\u00e9 e per il proprio gruppo, gli amministratori per tutti.
+var ADDC = {};                                                            // riquadri di oggi (turno in corso): nome -> { open, fr }
+function quickCatchWho(ev) {
+  var td = today(), a = authGet();
+  if (!a || !(ev.start <= td && td <= ev.end) || !ev.days[td]) return [];
+  var me = a.who, out = [];
+  ev.days[td].forEach(function (g) {
+    if (isAdmin() || g.indexOf(me) >= 0) g.forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
+  });
+  var i = out.indexOf(me); if (i > 0) { out.splice(i, 1); out.unshift(me); }   // prima io
+  return out;
+}
+function quickCatchBox(ev) {
+  var who = quickCatchWho(ev); if (!who.length) return null;
+  var me = authGet().who;
+  var w = el("div", "qcatch");
+  var b = el("button", "btn main", "\ud83d\udc1f Aggiungi cattura"); b.type = "button";
+  var pick = el("div", "qpick"); pick.hidden = true;
+  function openFor(n) {
+    pick.hidden = true;
+    var a = ADDC[n]; if (!a) return;
+    a.open();
+    var calm = false; try { calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+    try { a.fr.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); } catch (e) { a.fr.scrollIntoView(); }
+  }
+  b.onclick = function () {
+    if (who.length === 1) { openFor(who[0]); return; }
+    if (!pick.hidden) { pick.hidden = true; return; }
+    pick.innerHTML = "";
+    pick.appendChild(el("div", "note", "Chi l\u2019ha preso?"));
+    who.forEach(function (n) {
+      var o = el("button", "opt"); o.type = "button";
+      o.appendChild(el("span", "", n === me ? n + " (io)" : n));
+      o.onclick = function () { openFor(n); };
+      pick.appendChild(o);
+    });
+    pick.hidden = false;
+  };
+  w.appendChild(b); w.appendChild(pick);
+  return w;
+}
 function renderEvent(app) {
+  ADDC = {};
   var ev = events.filter(function (x) { return x.id === view.id; })[0];
   if (!ev) { go("home"); return; }
   var back = el("button", "link", "\u2190 Eventi"); back.onclick = function () { go("home"); };
@@ -1862,6 +1939,8 @@ function renderEvent(app) {
   }
   var done = Object.keys(ev.days).length;
   app.appendChild(el("p", "sub", shortDate(ev.start) + " \u2192 " + shortDate(ev.end) + " \u00b7 " + done + "/" + all.length + (solosOnly ? " giorni" : " giorni con coppie")));
+  if (walkOn(ev)) app.appendChild(el("p", "borgtag", "\ud83d\udc63 Reinhold Messner Edition attiva"));   // si vede subito se \u00e8 accesa
+  var qcb = quickCatchBox(ev); if (qcb) app.appendChild(qcb);              // \ud83d\udc1f Aggiungi cattura (evento in corso)
   var npl0 = eventPlayers(ev).length;
   if (npl0 <= 3) app.appendChild(el("p", "note", "Con " + npl0 + " partecipanti ognuno pesca da solo: non ci sono coppie da sorteggiare e conta solo il punteggio singolo."));
   else {
@@ -1910,7 +1989,13 @@ function renderEvent(app) {
   function updSm() { sm.textContent = "\ud83d\udc1f Pesci dell\u2019evento (" + ev.fish.length + ")"; }
   updSm(); dt.open = ev.fish.length === 0;
   dt.appendChild(el("p", "note", "Scegli dal catalogo i pesci che si potranno pescare in questo evento."));
-  dt.appendChild(fishPicker(ev.fish, function () { saveEvents(); updSm(); }, true));
+  var wOn0 = walkOn(ev);
+  dt.appendChild(fishPicker(ev.fish, function () {
+    if (walkOn(ev) === wOn0) { saveEvents(); updSm(); return; }
+    nmSave();                                                                // marscione aggiunto o tolto con la Messner accesa: correzione, niente sorpassi
+    var y = window.scrollY; render(); window.scrollTo(0, y); var x = document.querySelector("details.fishd"); if (x) x.open = true;
+  }, true));
+  dt.className = "fishd";
   if (adm) app.appendChild(dt);
   if (adm && awTurns(eventPlayers(ev).length)) {
     var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px";
@@ -1921,6 +2006,7 @@ function renderEvent(app) {
     da.className = "awd";
     app.appendChild(da);
   }
+  if (adm) app.appendChild(borgSwitch(ev));                                 // Reinhold Messner Edition: accesa / spenta
   if (adm) app.appendChild(msgBox(ev));                                      // messaggio scritto a mano ai partecipanti
   var plan = awPlan(ev);
   if (plan) app.appendChild(el("p", "note", plan.daily
@@ -1939,7 +2025,7 @@ function renderEvent(app) {
       c.appendChild(el("p", "note awplan", txt));
       if (!plan.daily && d === today() && ev.days[d]) c.appendChild(awCountdown(ev, d, segs));
     }
-    if (ev.borghese && d <= today() && ev.days[d]) c.appendChild(walkBox(ev, d));   // Alessandro Borghese Edition
+    if (walkOn(ev) && d <= today() && ev.days[d]) c.appendChild(walkBox(ev, d));   // Reinhold Messner Edition
     duelsOf(ev, d).forEach(function (du) { c.appendChild(duelCard(ev, d, du)); });   // Guadino di sfida
     var has = ev.days[d];
     if (has) c.appendChild(dayPairs(ev, d, has));
@@ -2149,7 +2235,7 @@ function splash(name) {
   stage.appendChild(fishEl); stage.appendChild(svg);
   var cap = el("div", "cacap");
   cap.appendChild(el("div", "t", "\ud83d\udc1f " + name + ": cattura e rilascio!"));
-  cap.appendChild(el("div", "note", CATCH_LEGG[Math.floor(Math.random() * CATCH_LEGG.length)]));   // frase leggendaria (non c'\u00e8 uno sconfitto)
+  cap.appendChild(el("div", "note", pickFit(CATCH_LEGG, evCtx())));   // frase leggendaria (non c'\u00e8 uno sconfitto)
   if (!red) w.appendChild(stage);
   w.appendChild(cap); document.body.appendChild(w);
   if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; setTimeout(function () { w.remove(); }, 2500); return; }
@@ -2587,7 +2673,7 @@ function syncBuild() {
     var er = { id: ev.id, name: ev.name, start: ev.start, end: ev.end, fish: ev.fish || [], players: ev.players || null, soloOrder: ev.soloOrder || null, mode5: ev.mode5 || null };
     if (ev.allWith) er.allWith = true;                 // tutti pescano con tutti
     if (ev.hours && Object.keys(ev.hours).length) er.hours = ev.hours;   // orari di pesca per giorno (un elenco vuoto non si invia)
-    if (ev.borghese) er.borghese = true;               // Alessandro Borghese Edition
+    if (ev.borghese) er.borghese = true;               // Reinhold Messner Edition
     if (ev.reveal && Object.keys(ev.reveal).length) er.reveal = ev.reveal;   // giorni svelati a mano
     if (ev.awards && Object.keys(ev.awards).length) er.awards = ev.awards;   // premi del giorno (bacheca dei trofei)
     if (ev.cups && Object.keys(ev.cups).length) er.cups = ev.cups;           // coppe dell'evento (una per specie)
@@ -2712,7 +2798,7 @@ function syncPut(r) {
     ev2.duels[d] = dl;
     return;
   }
-  if (t === "step") {                                  // passi della Borghese Edition: step:evento:giorno:nome
+  if (t === "step") {                                  // passi della Messner Edition: step:evento:giorno:nome
     if (!ev2.steps) ev2.steps = {};
     var sd = ev2.steps[d] || (ev2.steps[d] = {}), nm = p.slice(3).join(":");
     if (r.d) delete sd[nm]; else sd[nm] = v.n;
@@ -2734,6 +2820,8 @@ function syncApply(meta, recs, detect) {
   });
   recs.sort(function (a, b) { return pr[a.k.split(":")[0]] - pr[b.k.split(":")[0]]; });
   SYNC.applying = true;
+  var wOnF = typeof walkOn === "function" && typeof evMarsc === "function" ? walkOn : function (e) { return !!e.borghese; };
+  var borg0 = {}; events.forEach(function (e) { borg0[e.id] = wOnF(e); });   // per riconoscere le correzioni della Messner Edition
   recs.forEach(function (r) { try { syncPut(r); } catch (e) {} });
   var cur = syncBuild();
   recs.forEach(function (r) {
@@ -2741,7 +2829,9 @@ function syncApply(meta, recs, detect) {
   });
   if (recs.length) { lsSet(K_EV, events); if (typeof fishStore === "function") { fishStore(); partStore(); } else { lsSet(K_FISH, fish); lsSet(K_PART, state); } lsSet(K_IDEAS, ideas); lsSet(K_MIS, MIS); }
   SYNC.applying = false;
-  if (recs.length) { try { var oldSnap = RK.snap; RK.snap = rankSnapshot(); if (oldSnap && typeof ovDetect === "function") ovDetect(oldSnap, RK.snap); } catch (e) {} }   // i sorpassi altrui non li notifica questo telefono (ma la scena s\u00ec, se riguarda me)
+  if (recs.length) { try { var oldSnap = RK.snap; RK.snap = rankSnapshot();
+    if (oldSnap) events.forEach(function (e) { if (e.id in borg0 && borg0[e.id] !== wOnF(e) && RK.snap[e.id]) oldSnap[e.id] = RK.snap[e.id]; });   // Messner Edition accesa o spenta: correzione, niente sorpassi
+    if (oldSnap && typeof ovDetect === "function") ovDetect(oldSnap, RK.snap); } catch (e) {} }   // i sorpassi altrui non li notifica questo telefono (ma la scena s\u00ec, se riguarda me)
   return recs.length;
 }
 
@@ -2775,8 +2865,8 @@ function syncNow() {
   if (typeof navigator !== "undefined" && navigator.onLine === false) { setSyncStatus("off"); return Promise.resolve(); }
   SYNC.busy = true; setSyncStatus("sync");
   var meta = syncMeta(), applied = 0, first = !meta.joined;
-  function post(records) {
-    return fetch(cfg.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ pw: cfg.pw, since: meta.since, records: records }) })
+  function post(records, since) {
+    return fetch(cfg.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ pw: cfg.pw, since: since === undefined ? meta.since : since, records: records }) })
       .then(function (r) { return r.json(); })
       .then(function (resp) {
         if (!resp.ok && resp.error === "sessione") { authLost(); throw new Error("accesso non pi\u00f9 valido"); }
@@ -2788,11 +2878,14 @@ function syncNow() {
     if (authUpdate(resp)) applied++;
     if (resp.rejected && resp.rejected.length) {      // lo script non ha accettato queste modifiche: vale la versione del foglio
       var loc = syncBuild();
+      var heal = SYNC.heal || {}, hard = 0;
       resp.rejected.forEach(function (k) {
+        if (heal[k]) { meta.recs[k] = { u: Date.now(), h: syncHash(loc[k] || ""), d: 0, sent: true }; return; }   // reinvio rifiutato: resta solo su questo telefono, niente giri a vuoto
+        hard++;
         meta.recs[k] = { u: 0, h: "", d: 0, sent: true, force: true };
         if (typeof syncLate === "function" && syncLate(k, loc[k], resp.now)) { delete meta.recs[k]; applied++; }   // duello annullato: tolto anche dal telefono
       });
-      meta.since = 0; SYNC.again = true;
+      if (hard) { meta.since = 0; SYNC.again = true; } else meta.since = resp.now;
     } else meta.since = resp.now;
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
@@ -2805,6 +2898,11 @@ function syncNow() {
     out.sort(function (a, b) { return (pri[a.k.split(":")[0]] || 0) - (pri[b.k.split(":")[0]] || 0); });   // prima il giorno, poi le catture
     return out;
   }
+  // CONTROLLO DI ALLINEAMENTO (v 3.43.17): all'apertura e poi ogni SYNC_HEAL_MS si scarica tutto il foglio. Nel foglio una riga
+  // non si cancella mai (le cose eliminate restano come \u00abeliminate\u00bb): se questo telefono ha un record che nel foglio non c'\u00e8
+  // proprio, \u00e8 andato perso (8.12.2026: 7 catture sovrascritte nel foglio) e lo si reinvia.
+  // Si fa dopo il normale scambio (cos\u00ec il resto funziona come sempre); se trova qualcosa, il giro dopo lo invia.
+  var healNow = !first && (!SYNC.healDone || Date.now() - (meta.healAt || 0) > SYNC_HEAL_MS);
   // primo collegamento: prima si scarica (il foglio vince), poi si inviano solo i record che nel foglio mancano
   var step1 = first ? post([]).then(function (resp) { take(resp); meta.joined = true; }) : Promise.resolve();
   return step1.then(function () {
@@ -2815,6 +2913,9 @@ function syncNow() {
       take(resp);
     });
   }).then(function () {
+    if (!healNow || SYNC.again) return null;                            // se c'\u00e8 gi\u00e0 un giro in arrivo, il controllo aspetta quello
+    return post([], 0).then(function (resp) { take(resp); if (syncHealCheck(meta, resp.records || [])) SYNC.again = true; });
+  }).then(function () {
     meta.lastOk = Date.now(); SYNC.at = meta.lastOk; lsSet(K_SMETA, meta); setSyncStatus("ok"); photoBackfill(); photoUploadPending(); photoPullAll(); notifFlush();
   }).catch(function (e) {
     var m = String((e && e.message) || e);
@@ -2824,6 +2925,24 @@ function syncNow() {
     SYNC.busy = false; syncRefreshUI(applied);
     if (SYNC.again) { SYNC.again = false; setTimeout(function () { syncNow(); }, 300); }
   });
+}
+// record da reinviare perch\u00e9 nel foglio mancano del tutto: solo quelli di eventi esistenti (coppie, catture, biscotti, panini, passi,
+// duelli, chat) e consigli, tentativi delle missioni e chat generale. Il Libro (ntf:) lo scrive solo lo script.
+var SYNC_HEAL_MS = 3 * 3600000;
+function syncHealCheck(meta, records) {
+  var srv = {}, live = {};
+  records.forEach(function (r) { srv[r.k] = 1; if (r.k.indexOf("ev:") === 0 && !r.d) live[r.k.slice(3)] = 1; });
+  var loc = syncBuild(), n = 0; SYNC.heal = {};
+  Object.keys(loc).forEach(function (k) {
+    if (srv[k]) return;
+    var m = k.match(/^(day|catch|ck|pan|step|duel|chat):([^:]+):/);
+    var ok = /^(idea|mtry):/.test(k) || k.indexOf("chat:gen:") === 0 || !!(m && live[m[2]]);
+    if (!ok) return;
+    var mr = meta.recs[k]; if (mr && (!mr.sent || mr.force)) return;    // gi\u00e0 in coda, o in attesa del foglio
+    meta.recs[k] = { u: Date.now(), h: syncHash(loc[k]), d: 0, sent: false }; SYNC.heal[k] = 1; n++;
+  });
+  meta.healAt = Date.now(); SYNC.healDone = true; SYNC.healed = n;
+  return n;
 }
 function scheduleSync() {
   if (!SYNC.started || SYNC.applying) return;
@@ -3560,13 +3679,14 @@ var MARSC_CATTURE = [
 ];
 function pushPhrase(who, fish, pts, ev) {
   if (evMarsc(ev) && Math.random() < 1 / 3)
-    return notifPick("cm", MARSC_CATTURE, MARSC_CATTURE.map(function (x, i) { return i; })).replace(/\{chi\}/g, who).replace(/\{pesce\}/g, fish);
+    return notifPick("cm", MARSC_CATTURE, (function () { var a = []; MARSC_CATTURE.forEach(function (x, i) { if (riverFits(x, ev)) a.push(i); }); return a.length ? a : MARSC_CATTURE.map(function (x, i) { return i; }); })()).replace(/\{chi\}/g, who).replace(/\{pesce\}/g, fish);
   var an = anedFor(who, evMarsc(ev));                                     // aneddoti di chi ha pescato: una volta su tre
   if (an.length && Math.random() < 1 / 3) return notifPick("ap:" + String(who).toLowerCase(), an, an.map(function (x, i) { return i; }));
   var c = NOTIF_DB.catture, all = c.gen.concat(c.low, c.high), n = c.gen.length, allowed = [], i;
   for (i = 0; i < n; i++) allowed.push(i);
   if (pts <= 1) for (i = 0; i < c.low.length; i++) allowed.push(n + i);
   else if (pts >= 4) for (i = 0; i < c.high.length; i++) allowed.push(n + c.low.length + i);
+  var fit = allowed.filter(function (k) { return phraseFits(all[k], ev); }); if (fit.length) allowed = fit;   // niente trote o fiume se non c'entrano
   return notifPick("c" + (pts <= 1 ? "l" : pts >= 4 ? "h" : "g"), all, allowed).replace(/\{chi\}/g, who).replace(/\{pesce\}/g, fish);
 }
 function notifBuild(c, ev) {
@@ -4038,9 +4158,10 @@ function rankSnapshot() {
   return m;
 }
 function rankNames(list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " e " + list[list.length - 1]; }
-function rankPhrase(many, chi) {
+function rankPhrase(many, chi, ev) {
   var list = NOTIF_DB.sorpassi, all = [];
-  for (var i = 0; i < list.length; i++) all.push(i);
+  for (var i = 0; i < list.length; i++) if (phraseFits(list[i], ev)) all.push(i);
+  if (!all.length) for (i = 0; i < list.length; i++) all.push(i);
   return notifPick("s", list, all).replace(/\{chi\}/g, chi).replace(/\{ha\}/g, many ? "hanno" : "ha")
     .replace(/\{sta\}/g, many ? "stanno" : "sta").replace(/\{\u00e8\}/g, many ? "sono" : "\u00e8");
 }
@@ -4082,7 +4203,7 @@ function ovAnim(o) {
   var me = authGet(), red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
   var ov = el("div", "duelanim ovanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Sorpasso in classifica");
   var box = el("div", "duelbox"); ov.appendChild(box);
-  var iAmLoser = me && me.who === o.x, phrase = rankPhrase(false, o.y), cap = el("div", "duelcap");
+  var iAmLoser = me && me.who === o.x, phrase = rankPhrase(false, o.y, o.ev || evCtx()), cap = el("div", "duelcap");
   cap.appendChild(el("div", "t", iAmLoser ? "📉 Sorpasso! Ti ha superato " + o.y : "📈 Sorpasso! Hai superato " + o.x));
   cap.appendChild(el("div", "note ovline", iAmLoser ? phrase : "A " + o.x + " è arrivato: «" + phrase + "»"));
   cap.appendChild(el("div", "note ovpos", "Ora sei " + (iAmLoser ? o.bx.pos : o.by.pos) + "° con " + ptsTxt(iAmLoser ? o.bx.total : o.by.total)));
@@ -4150,7 +4271,7 @@ function rankCheck() {
       q.push({ id: "ov:" + ev.id + ":" + x + ":" + by.join("+") + ":" + b[x].total + ":" + by.map(function (y) { return b[y].total; }).join("+"),
         toWho: x, t: Date.now(), ev: ev.id,
         title: "\ud83d\udcc9 Sorpasso! Ti ha superato " + chi,
-        body: rankPhrase(many, chi) + " Ora sei a " + ptsTxt(b[x].total) + "." });
+        body: rankPhrase(many, chi, ev) + " Ora sei a " + ptsTxt(b[x].total) + "." });
       lsSet(K_NQ, q);
     });
   });
@@ -4295,13 +4416,15 @@ function photoPullAll() {
 }
 
 // ---------- CLASSIFICA ----------
-// ---------- ALESSANDRO BORGHESE EDITION: punti a chi cammina di più ----------
+// ---------- REINHOLD MESSNER EDITION: punti a chi cammina di più ----------
 // Ognuno inserisce i passi della giornata; il risultato resta nascosto finché li hanno inseriti tutti,
 // o fino alle 21:00 di quel giorno, o finché un amministratore lo svela. Podio 3 / 2 / 1, solo classifica individuale.
 var WALK_PTS = [3, 2, 1], WALK_HOUR = 21, WALK_MAX = 200000;
+// conta davvero? accesa e senza marscione tra i pesci (col marscione non si pu\u00f2 scegliere e, se gi\u00e0 accesa, non conta)
+function walkOn(ev) { return !!(ev && ev.borghese) && !evMarsc(ev); }
 function stepsOf(ev, d) { return (ev.steps && ev.steps[d]) || {}; }
 function walkRevealed(ev, d) {
-  if (!ev.borghese) return false;
+  if (!walkOn(ev)) return false;
   if (ev.reveal && ev.reveal[d]) return true;
   var pl = eventPlayers(ev), st = stepsOf(ev, d);
   if (pl.length && pl.every(function (n) { return typeof st[n] === "number"; })) return true;
@@ -4321,12 +4444,36 @@ function walkPts(ev, d, name) {
   return r ? r.pts : 0;
 }
 function stepsTxt(n) { return Number(n).toLocaleString("it-CH"); }
+// interruttore per gli amministratori nella pagina dell'evento. Spegnendola i passi restano salvati ma non contano
+// (riaccendendola tornano a contare). Il cambio di classifica non manda notifiche di sorpasso: \u00e8 una correzione.
+function borgSwitch(ev) {
+  var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "borgsw";
+  var mz = evMarsc(ev);
+  da.appendChild(el("summary", "", "\ud83d\udc63 Reinhold Messner Edition \u00b7 " + (mz ? "non disponibile" : ev.borghese ? "attiva" : "spenta")));
+  if (mz) {                                                                  // col marscione non si sceglie (e, se era accesa, non conta)
+    da.appendChild(el("p", "note", "Non disponibile con il marscione tra i pesci dell\u2019evento." + (ev.borghese ? " Era accesa: finch\u00e9 c\u2019\u00e8 il marscione non conta, e i passi gi\u00e0 inseriti restano salvati." : "")));
+    return da;
+  }
+  da.appendChild(el("p", "note", "Accesa: ogni giorno i partecipanti inseriscono i passi e il podio prende 3, 2 e 1 punti. Spenta: niente campi e niente punti dei passi. I passi gi\u00e0 inseriti restano salvati e tornano a contare se la riaccendi."));
+  da.appendChild(seg(["Spenta", "Attiva"], ev.borghese ? 1 : 0, function (i) {
+    var on = i === 1;
+    if (on === !!ev.borghese) return;
+    var hasSteps = Object.keys(ev.steps || {}).some(function (d) { return Object.keys(ev.steps[d] || {}).length; });
+    var q = on ? "Accendere la Reinhold Messner Edition in \u00ab" + ev.name + "\u00bb?" + (hasSteps ? "\n\nI passi gi\u00e0 inseriti torneranno a contare in classifica." : "")
+               : "Spegnere la Reinhold Messner Edition in \u00ab" + ev.name + "\u00bb?" + (hasSteps ? "\n\nI punti dei passi escono dalla classifica (i passi restano salvati). Nessuna notifica di sorpasso." : "");
+    if (!confirm(q)) { var y0 = window.scrollY; render(); window.scrollTo(0, y0); var x0 = document.querySelector("details.borgsw"); if (x0) x0.open = true; return; }
+    if (on) ev.borghese = true; else delete ev.borghese;
+    nmSave();                                                                // senza rankCheck: nessuna notifica di sorpasso
+    var y = window.scrollY; render(); window.scrollTo(0, y); var x = document.querySelector("details.borgsw"); if (x) x.open = true;
+  }));
+  return da;
+}
 // riquadro nel giorno dell'evento: i propri passi (gli amministratori quelli di tutti)
 function walkBox(ev, d) {
   var me = authGet() ? authGet().who : null, pl = eventPlayers(ev), adm = isAdmin(), st = stepsOf(ev, d), rev = walkRevealed(ev, d);
   var box = el("div", "walk");
   if (!adm && pl.indexOf(me) < 0) { box.style.display = "none"; return box; }
-  box.appendChild(el("div", "wt", "\ud83d\udc63 Alessandro Borghese Edition"));
+  box.appendChild(el("div", "wt", "\ud83d\udc63 Reinhold Messner Edition"));
   if (rev) {
     box.appendChild(el("p", "note", "Il verdetto dei passi \u00e8 uscito: conferma o ribalta? Guarda la classifica!"));
     if (!adm) return box;
@@ -4386,7 +4533,7 @@ function standings(ev) {
         });
       });
     });
-    if (ev.borghese) eventPlayers(ev).forEach(function (n) { var w = walkPts(ev, d, n); if (w) { var r = row(n); r.walk = r2(r.walk + w); } });   // solo individuale
+    if (walkOn(ev)) eventPlayers(ev).forEach(function (n) { var w = walkPts(ev, d, n); if (w) { var r = row(n); r.walk = r2(r.walk + w); } });   // solo individuale
     duelsOf(ev, d).forEach(function (du) {                             // Guadino di sfida: i punti del perdente passano al vincitore
       var res = duelResult(ev, du); if (!res || !res.over || (!res.T && !res.L)) return;
       var rw = row(res.w), rl = row(res.l);                            // il vincitore prende T; il perdente perde L (T + l'eventuale malus a 0 pesci)
@@ -4493,7 +4640,7 @@ function duelSeenCheck() {
   var c = function (v) { return String(v).replace(".", ","); };
   duelAnim(endHit.du.a, endHit.du.b, { free: free,
     title: free ? res.w + " si \u00e8 liberato!" : res.w + " ha portato a riva " + res.l + "!",
-    line: fill(list[Math.floor(Math.random() * list.length)]),
+    line: fill(pickFit(list, endHit.ev)),
     score: "Duello finito " + c(res.w === endHit.du.a ? res.pa : res.pb) + " a " + c(res.w === endHit.du.a ? res.pb : res.pa) });
 }
 function duelAnim(a, b, end) {
@@ -4509,7 +4656,7 @@ function duelAnim(a, b, end) {
   } else {
     cap.appendChild(el("div", "t", "⚔️ " + (me && me.who === b ? a + " ti ha sfidato!" : a + " ha sfidato " + b + "!")));
     cap.appendChild(el("div", "note", DUEL_MIN + " minuti per non finire nel guadino."));
-    cap.appendChild(el("div", "note duline", DUEL_START_LEGG[Math.floor(Math.random() * DUEL_START_LEGG.length)]));   // frase leggendaria (ancora nessuno sconfitto)
+    cap.appendChild(el("div", "note duline", pickFit(DUEL_START_LEGG, evCtx())));   // frase leggendaria (ancora nessuno sconfitto)
   }
   var done = false, t0 = null, puffs = [], lastP = 0;
   function close() { if (done) return; done = true; ov.remove(); }
@@ -5156,7 +5303,7 @@ var MIS_DB = {
     [0, "Risali pescando un tratto di torrente di almeno 500 metri."],
     [1, "Cammina almeno 15’000 passi in una giornata di pesca."],
     [1, "Raggiungi a piedi un laghetto alpino sopra i 2’000 metri e lanciaci almeno una mosca."],
-    [1, "Vinci la Alessandro Borghese Edition di una giornata."],
+    [1, "Vinci la Reinhold Messner Edition di una giornata."],
     [2, "Cammina almeno 25’000 passi in un giorno di evento."],
     [2, "Esplora un tratto di torrente dove il gruppo non ha mai pescato e riporta la mappa (anche disegnata a mano)."],
     [3, "Pesca in tre valli ticinesi diverse nello stesso giorno."],
@@ -5438,9 +5585,9 @@ var CER_SPOON_IMG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYE
 var K_CERMUTE = "coppie.cerimonia.muto.v1";
 var CER_SCHERNO = [
   "Ultimo, ma con una costanza ammirevole: oggi pescava come un verminaro della domenica.",
-  "Il fiume ringrazia: con lui in acqua le trote hanno dormito come camole in frigo.",
+  "{LUOGO} ringrazia: con lui sulla riva ogni {pesce} ha dormito come una camola in frigo.",
   "Ha pescato così poco che il guardapesca gli ha chiesto dove teneva il barattolo dei vermi.",
-  "Le trote lo hanno votato all’unanimità “miglior verminaro dell’anno”. Non era un complimento.",
+  "I pesci lo hanno votato all’unanimità “miglior verminaro dell’anno”. Non era un complimento.",
   "La sua mosca ha visto più alberi che acqua. Con un lombrico almeno sarebbe affondata.",
   "Ha passato la giornata a cercare il galleggiante. Non ce l’aveva, ma il pensiero c’era.",
   "In classifica è così in basso che per trovarlo bisogna scavare. Come per i lombrichi.",
@@ -5448,10 +5595,10 @@ var CER_SCHERNO = [
   "Si dice che abbia nascosto una scatoletta di camole nel gilet. Le prove sono schiaccianti (i risultati pure).",
   "Ha lanciato tanto, ha ferrato poco, ha mangiato molto. I vermi, almeno, sono rimasti al sicuro.",
   "Gli hanno consigliato una mosca nuova. Lui ha chiesto dove si comprano le camole.",
-  "Ha studiato il fiume tutto il giorno. Il fiume ha studiato lui e ha deciso: verminaro.",
+  "Ha studiato {luogo} tutto il giorno. {LUOGO} ha studiato lui e ha deciso: verminaro.",
   "Se il cappotto fosse uno sport olimpico, oggi sarebbe sul podio. Con il barattolo dei vermi al collo.",
   "Il suo pescato sta tutto in un barattolo di camole. Vuoto.",
-  "Le trote lo seguono su Instagram: lo chiamano “il lombrico che cammina”.",
+  "Ogni {pesce} lo segue su Instagram: lo chiamano “il lombrico che cammina”.",
   "Ha preso più rami che pesci, e più freddo che rami. Il verminaro, almeno, si siede.",
   "Ha dimostrato che la pesca è pazienza. Tanta. Infinita. Da verminaro sulla panchina del molo.",
   "Il suo segreto? Lasciare i pesci agli altri e sognare un bel lombrico grasso.",
@@ -5472,7 +5619,7 @@ var CER_SCHERNO = [
   "Il suo carniere è leggerissimo: ci starebbe giusto una scatoletta di camole.",
   "Oggi i pesci hanno avuto un alleato fidato. Sappiamo chi, e sappiamo cosa teneva in tasca.",
   "Ha cambiato mosca venti volte. Alla ventunesima ha guardato il prato e ha pensato ai vermi.",
-  "Il fiume gli ha mandato un messaggio chiaro: “qui si va a mosca, non a lombrichi”.",
+  "{LUOGO} gli ha mandato un messaggio chiaro: “qui si va a mosca, non a lombrichi”.",
   "La sua tecnica è rivoluzionaria: pesca e rilascio, senza la parte della pesca. E con il barattolo dietro.",
   "Da domani corso intensivo con il compagno di squadra. Il compagno ha già nascosto le camole.",
   "La coppa del verminaro gli sta benissimo. Quasi meglio della canna.",
@@ -5488,6 +5635,61 @@ var CER_SCHERNO = [
   "Applauso, per favore. Senza di lui, qualcun altro avrebbe dovuto portarsi a casa la coppa del verminaro.",
   "Torna a casa con la coppa del verminaro: il verme nella coppa è l’unico che oggi ha abboccato."
 ];
+// Le frasi della cerimonia parlano del posto e dei pesci dell'evento (9.12.2026). Il posto si capisce solo dal nome dell'evento:
+// lago / fiume / torrente, altrimenti frasi neutre. {LUOGO} / {luogo} = il posto (maiuscolo / minuscolo), {del} = «del lago»…, {pesce} = un pesce dell'evento.
+// dove si pesca, solo dal nome dell'evento: "lago", "fiume", "torrente" oppure null (non si sa: frasi neutre)
+var EV_RIVERS = /\b(ticino|maggia|verzasca|brenno|moesa|tresa|melezza|vedeggio|cassarate)\b/;   // fiumi ticinesi (9.12.2026)
+function evWater(ev) {
+  var n = " " + String((ev && ev.name) || "").toLowerCase() + " ";
+  if (/lag(o|hetto)|see\b|\blac\b|\blake\b|\blej\b/.test(n)) return "lago";
+  if (/fiume|\briver\b|fluss/.test(n)) return "fiume";
+  if (/torrente|\briale\b|ruscello/.test(n)) return "torrente";
+  if (EV_RIVERS.test(n)) return "fiume";                                         // nomi dei fiumi ticinesi: dopo le parole esplicite
+  return null;
+}
+function cerWater(ev) {
+  var w = evWater(ev);
+  return w ? { l: "il " + w, del: "del " + w } : { l: "l\u2019acqua", del: "della riva" };
+}
+// una frase va bene per l'evento? Trote / temoli solo se tra i suoi pesci; fiume o torrente / lago solo se il nome lo dice.
+// Senza evento (frasi di Home) vanno bene tutte. Aneddoti e frasi del Lago dei Gabbiani non passano da qui.
+function phraseFits(t, ev) {
+  if (!ev) return true;
+  t = String(t).toLowerCase();
+  var fn = fish.filter(function (f) { return (ev.fish || []).indexOf(f.id) >= 0; }).map(function (f) { return String(f.name || "").toLowerCase(); }).join(" | ");
+  if (/\btrot(a|e|ell)/.test(t) && !/trota|iridea|fario/.test(fn)) return false;
+  if (/\btemol/.test(t) && !/temol/.test(fn)) return false;
+  var w = evWater(ev);
+  if (/\bfium[ei]\b|\btorrent[ei]\b|\brial[ei]\b|\bruscell/.test(t) && w !== "fiume" && w !== "torrente") return false;
+  if (/\blag(o|hi|hetto)\b/.test(t) && w !== "lago") return false;
+  return true;
+}
+// frasi del marscione e di Luca il Gigante: vale solo la regola del fiume / torrente (le trote immesse al Lago dei Gabbiani ci sono davvero)
+function riverFits(t, ev) {
+  if (!ev) return true;
+  var w = evWater(ev);
+  return !(/\bfium[ei]\b|\btorrent[ei]\b|\brial[ei]\b|\bruscell/.test(String(t).toLowerCase()) && w !== "fiume" && w !== "torrente");
+}
+// una frase a caso tra quelle che vanno bene (se nessuna va bene, tra tutte)
+function pickFit(list, ev) {
+  var ok = list.filter(function (t) { return phraseFits(t, ev); }), l = ok.length ? ok : list;
+  return l[Math.floor(Math.random() * l.length)];
+}
+// l'evento di cui si parla: quello aperto a schermo, altrimenti quello in corso oggi
+function evCtx() {
+  if (view && view.screen === "event") { var e = events.filter(function (x) { return x.id === view.id; })[0]; if (e) return e; }
+  var t = today(); return events.filter(function (x) { return x.start <= t && t <= x.end; })[0] || null;
+}
+function cerFishName(ev) {
+  var l = fish.filter(function (f) { return (ev.fish || []).indexOf(f.id) >= 0; })
+    .map(function (f) { return String(f.name || "").replace(/\s*\(.*?\)\s*/g, " ").trim(); }).filter(Boolean);
+  return l.length ? l[Math.floor(Math.random() * l.length)] : "pesce";
+}
+function cerFill(ev, t) {
+  var w = cerWater(ev);
+  return t.replace(/\{LUOGO\}/g, w.l.charAt(0).toUpperCase() + w.l.slice(1)).replace(/\{luogo\}/g, w.l).replace(/\{del\}/g, w.del)
+    .replace(/\{pesce\}/g, function () { return cerFishName(ev); });
+}
 function cerCanOpen(ev) { return isAdmin() && !!ev && !ev.ceremony && !!ev.end && today() >= ev.end; }
 // chi prende la coppa del verminaro: ultimi in classifica individuale (anche ex aequo), solo a cerimonia aperta
 function cerSpoon(ev) {
@@ -5604,14 +5806,14 @@ function ceremonyShow(ev) {
     b.appendChild(el("div", "cerkick", "Pess, Grapin e Capott presenta"));
     b.appendChild(el("h2", "", "Cerimonia di chiusura"));
     b.appendChild(el("div", "cerev", ev.name)); b.appendChild(el("div", "cersub", dates));
-    b.appendChild(el("p", "", "Signore e signori, pescatori e pescatrici, trote presenti in sala: si accendono le luci, si spengono le scuse. È il momento della verità."));
+    b.appendChild(el("p", "", cerFill(ev, "Signore e signori, pescatori e pescatrici, e ogni {pesce} presente in sala: si accendono le luci, si spengono le scuse. È il momento della verità.")));
   } });
   if (last.length) scenes.push({ cls: "last", sound: cerSad, build: function (b) {
     b.appendChild(el("div", "cerkick", "Prima, un doveroso omaggio a…"));
     b.appendChild(avs(last, "sad"));
     b.appendChild(el("h2", "", names(last)));
     b.appendChild(el("div", "cersub", "Ultimo posto · " + pts(last[0].total) + " · verminaro ufficiale dell’evento"));
-    b.appendChild(el("p", "cerquote", "“" + CER_SCHERNO[Math.floor(Math.random() * CER_SCHERNO.length)] + "”"));
+    b.appendChild(el("p", "cerquote", "“" + cerFill(ev, CER_SCHERNO[Math.floor(Math.random() * CER_SCHERNO.length)]) + "”"));
     var sp = el("div", "cerspoon"); var im = el("img"); im.src = CER_SPOON_IMG; im.alt = ""; sp.appendChild(im);
     sp.appendChild(el("span", "", "La coppa del verminaro va nella sua bacheca. Per sempre, o finch\u00e9 non impara a pescare a mosca."));
     b.appendChild(sp);
@@ -5620,7 +5822,7 @@ function ceremonyShow(ev) {
     var m = g.pos === 1 ? "🥇" : g.pos === 2 ? "🥈" : "🥉", lab = g.pos === 1 ? "Medaglia d’oro" : g.pos === 2 ? "Medaglia d’argento" : "Medaglia di bronzo";
     if (g.pos === 1) scenes.push({ cls: "drum", sound: function () { cerDrum(2.4); }, auto: 2600, build: function (b) {
       b.appendChild(el("div", "cerkick", "E il vincitore di " + ev.name + " è…"));
-      b.appendChild(el("div", "cerdrum", "🥁")); b.appendChild(el("p", "cersub", "Rullo di tamburi. Qualcuno trattenga il respiro (non le trote, loro sono abituate)."));
+      b.appendChild(el("div", "cerdrum", "🥁")); b.appendChild(el("p", "cersub", "Rullo di tamburi. Qualcuno trattenga il respiro (i pesci no, loro sono abituati)."));
     } });
     scenes.push({ cls: "pos p" + g.pos, sound: function () { cerFanfare(g.pos === 1); }, confetti: g.pos === 1 ? 160 : g.pos === 2 ? 50 : 0, build: function (b) {
       b.appendChild(el("div", "cerkick", lab));
@@ -5628,7 +5830,7 @@ function ceremonyShow(ev) {
       b.appendChild(avs(g.rows, "p" + g.pos));
       b.appendChild(el("h2", "", m + " " + names(g.rows)));
       b.appendChild(el("div", "cersub", pts(g.rows[0].total) + (g.rows.length > 1 ? " · ex aequo" : "")));
-      if (g.pos === 1) b.appendChild(el("p", "", "Re (o regina) del fiume, signore delle bollate, terrore dei temoli. Inchinatevi, e offritegli da bere."));
+      if (g.pos === 1) b.appendChild(el("p", "", cerFill(ev, "Re (o regina) {del}, signore delle bollate, terrore di ogni {pesce}. Inchinatevi, e offritegli da bere.")));
       else if (g.pos === 2) b.appendChild(el("p", "", "Così vicino all’oro che ne sente ancora il profumo. Il primo dei perdenti, ma con classe."));
       else b.appendChild(el("p", "", "Sul podio per un pelo (di hackle). Il bronzo è oro con un po’ di modestia."));
     } });
@@ -5666,7 +5868,7 @@ function ceremonyShow(ev) {
   scenes.push({ cls: "end", confetti: 120, sound: function () { cerFanfare(true); }, build: function (b) {
     b.appendChild(el("div", "cerkick", "Fine della cerimonia"));
     b.appendChild(el("h2", "", "Grazie a tutti!"));
-    b.appendChild(el("p", "", "Amicizia, buon cibo, buon vino, birra, grappa e qualche pesce. Ci vediamo al prossimo evento: le trote si stanno già allenando."));
+    b.appendChild(el("p", "", cerFill(ev, "Amicizia, buon cibo, buon vino, birra, grappa e qualche pesce. Ci vediamo al prossimo evento: ogni {pesce} si sta già allenando.")));
   } });
   // struttura
   var old = document.querySelector(".cer"); if (old) old.remove();
@@ -5784,7 +5986,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.43.16";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.49.18";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -5825,7 +6027,7 @@ function rulesData() {
       "\ud83e\udd6a Panini: negli eventi col marscione, accanto a \u201c+ Aggiungi pesce\u201d c\u2019\u00e8 \u201cPanino\u201d. Si sceglie il ripieno (" + PAN_FILL.map(function (x) { return x[1].toLowerCase(); }).join(", ") + "), poi con o senza peperoni e con o senza cipolle. I panini non danno punti: contano solo per la gloria (e per la digestione). Li segna chi pu\u00f2 segnare le catture e finiscono nel Libro dell\u2019evento."
     ]],
     ["\ud83c\udfc6 Classifica dell\u2019evento", [
-      "Totale = punti singoli + punti della squadra (+ i passi della Borghese Edition, se c\u2019\u00e8).",
+      "Totale = punti singoli + punti della squadra (+ i passi della Messner Edition, se c\u2019\u00e8).",
       "Punti singoli: le tue catture e i tuoi bonus/malus.",
       "Punti della squadra: tutto quello che fa la tua coppia (o il tuo trio), compresi i tuoi punti e i bonus/malus di coppia. Si pesca insieme, si vince insieme, si piange insieme.",
       "Chi pesca da solo ha come squadra s\u00e9 stesso: il suo punteggio di squadra coincide con i suoi punti.",
@@ -5856,8 +6058,10 @@ function rulesData() {
       "Conta l\u2019ora in cui il pesce viene registrato nell\u2019app: chi lo segna dopo la fine del duello, lo segna fuori dal duello. L\u2019ora di una cattura non si pu\u00f2 cambiare dopo, e le catture registrate senza rete tengono la loro ora.",
       "Il Guadino va lanciato con la rete: se la sfida arriva al foglio pi\u00f9 di " + (LATE_SKEW / 60000) + " minuti dopo, il duello \u00e8 annullato e il Guadino resta da usare. L\u2019app lo dice in cima allo schermo."
     ]],
-    ["\ud83d\udc63 Alessandro Borghese Edition", [
+    ["\ud83d\udc63 Reinhold Messner Edition", [
       "Casella dell\u2019evento. Ogni giorno ognuno inserisce i passi fatti (letti sul telefono, da Salute o Google Fit).",
+      "Si accende con la casella quando si crea l\u2019evento; se \u00e8 accesa, in cima all\u2019evento c\u2019\u00e8 l\u2019etichetta \u201c\ud83d\udc63 Reinhold Messner Edition attiva\u201d. Gli amministratori possono accenderla o spegnerla dopo, nella pagina dell\u2019evento: spenta, i passi restano salvati ma non danno punti (e nessuna notifica di sorpasso).",
+      "Non si pu\u00f2 scegliere se tra i pesci dell\u2019evento c\u2019\u00e8 il marscione. Se era gi\u00e0 accesa e il marscione arriva dopo, non conta finch\u00e9 il marscione resta tra i pesci.",
       "Il risultato resta segreto finch\u00e9 li hanno inseriti tutti, oppure fino alle " + WALK_HOUR + ":00, oppure finch\u00e9 un amministratore non preme \u201cSvela ora\u201d. Poi si vede in classifica.",
       "Chi ha camminato di pi\u00f9 prende " + WALK_PTS[0] + " punti, il secondo " + WALK_PTS[1] + ", il terzo " + WALK_PTS[2] + ". A pari passi, stessi punti. Contano solo nella classifica individuale.",
       "Il voto dei passi pu\u00f2 confermare o ribaltare la classifica: il resto lo decide il fegato."
@@ -6019,12 +6223,12 @@ function renderRank(app) {
     c.appendChild(tot);
     app.appendChild(c);
   });
-  if (ev.borghese) {                                                    // Alessandro Borghese Edition: si vede solo qui, e solo dopo lo svelamento
+  if (walkOn(ev)) {                                                     // Reinhold Messner Edition: si vede solo qui, e solo dopo lo svelamento
     range(ev.start, ev.end).forEach(function (d) {
       if (d > today() || !ev.days[d] || !walkRevealed(ev, d)) return;
       var wr = walkRank(ev, d);
       var wc = el("div", "card");
-      wc.appendChild(el("div", "t", "\ud83d\udc63 Alessandro Borghese Edition \u00b7 " + longDate(d)));
+      wc.appendChild(el("div", "t", "\ud83d\udc63 Reinhold Messner Edition \u00b7 " + longDate(d)));
       if (!wr.length) wc.appendChild(el("div", "m", "Nessuno ha inserito i passi: oggi si \u00e8 pescato da seduti."));
       wr.forEach(function (x) {
         var ln = el("div", "rk");
@@ -6213,7 +6417,7 @@ function ckAnim(c) {
   var old = document.querySelector(".duelanim"); if (old) old.remove();
   var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
   var lose = c.kind === "penance" || Number(c.points) < 0, list = lose ? CK_SCHERNO : CK_LEGG;
-  var line = list[Math.floor(Math.random() * list.length)].replace(/\{nome\}/g, c.who);
+  var line = pickFit(list, evCtx()).replace(/\{nome\}/g, c.who);
   var ov = el("div", "duelanim ckanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Biscotto della fortuna");
   var box = el("div", "duelbox"); ov.appendChild(box);
   box.appendChild(el("div", "t ckttl", "🥠 Biscotto della fortuna per " + c.who));
@@ -6294,7 +6498,7 @@ function capAnim(name, d) {
   var ld = longDate(d), cap = el("div", "duelcap");
   cap.appendChild(el("div", "t", "🧥 Cappotto d’oro per " + name));
   cap.appendChild(el("div", "note", ld.charAt(0).toUpperCase() + ld.slice(1) + " · zero pesci"));
-  cap.appendChild(el("div", "note capline", CAP_SCHERNO[Math.floor(Math.random() * CAP_SCHERNO.length)].replace(/\{nome\}/g, name)));
+  cap.appendChild(el("div", "note capline", pickFit(CAP_SCHERNO, evCtx()).replace(/\{nome\}/g, name)));
   var done = false, t0 = null;
   function close() { if (done) return; done = true; ov.remove(); setTimeout(capSeenCheck, 300); }   // altri incappottati: uno alla volta
   ov.onclick = close;
@@ -6381,7 +6585,7 @@ function trAnim(o) {
   var box = el("div", "duelbox"); ov.appendChild(box);
   var list = o.mock ? TR_SCHERNO : TR_LEGG, cap = el("div", "duelcap");
   cap.appendChild(el("div", "t", "\ud83c\udfc6 " + o.title + ": " + o.who + "!"));
-  cap.appendChild(el("div", "note trline", list[Math.floor(Math.random() * list.length)].replace(/\{nome\}/g, o.who).replace(/\{premio\}/g, o.title)));
+  cap.appendChild(el("div", "note trline", pickFit(list, o.ev || evCtx()).replace(/\{nome\}/g, o.who).replace(/\{premio\}/g, o.title)));
   var done = false, t0 = null;
   function close() { if (done) return; done = true; ov.remove(); setTimeout(trSeenCheck, 300); }   // altri premi nuovi: uno alla volta
   ov.onclick = close;
@@ -6878,6 +7082,7 @@ function dayPairs(ev, d, pairs) {
         }
       }
       if (canEdit) { fr.appendChild(bar); fr.appendChild(panel); }
+      if (canEdit && d === today()) ADDC[name] = { fr: fr, open: function () { if (panel.hidden || mode !== "fish") toggle("fish", stepFish); } };   // per \u00ab\ud83d\udc1f Aggiungi cattura\u00bb in cima
       pb.appendChild(fr);
     });
 
