@@ -74,6 +74,9 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;font-family:ui
 .cdown{margin:8px 0 0;font-weight:700;color:var(--accent)}
 .walk{margin-top:12px;padding:10px 12px;border:1px dashed var(--border);border-radius:12px;background:var(--bg)}
 .walk .wt{font-weight:700}
+.wk-drop{animation:wkdr 1.1s ease-in infinite}.wk-d2{animation-delay:.4s}.wk-d3{animation-delay:.75s}@keyframes wkdr{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(12px);opacity:0}}
+.wk-steam path{animation:wkst 1.4s ease-out infinite}@keyframes wkst{0%{opacity:0;transform:translateY(4px)}50%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion: reduce){.wk-drop,.wk-steam path{animation:none}}
 .abe .abit{display:flex;align-items:center;gap:8px;margin:4px 0}.abe .abth{width:40px;height:40px;object-fit:cover;border-radius:8px;cursor:pointer;flex:none}
 .abe .abres{padding:8px 0;border-top:1px solid var(--border)}.abe .abhd{display:flex;justify-content:space-between;gap:8px}.abe .abpts{font-weight:700;white-space:nowrap}
 .abe .abvi{margin:10px 0;padding:8px 10px;border:1px dashed var(--border);border-radius:12px}.abe .abrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0}
@@ -1040,6 +1043,7 @@ function render() {
   if (authGet()) trSeenCheck();                                         // premio del giorno o coppa nuova: salta in bacheca (una volta)
   if (authGet()) misSeenCheck();                                        // missione convalidata: il timbro e la skill che sale (una volta)
   if (authGet()) abeSeenCheck();                                        // verdetto della Borghese: campana, podio e asse di affettati (una volta)
+  if (authGet()) walkSeenCheck();                                       // passi svelati: podio dei sudati (una volta per giornata)
 }
 function pairsBlock(pairs) {
   var box = el("div", "pairs");
@@ -4899,6 +4903,117 @@ function abeAnim(ev) {
   at(1600 + order.length * 700 + 1600, function () { cap.style.opacity = 1; });
   at(1600 + order.length * 700 + 9000, close);
 }
+// ---------- SVELAMENTO DEI PASSI: la scena (3.57.20, approvata il 10.12.2026) ----------
+// Podio dei passi: più in basso sei, più sei stanco e sudato. 3° stravolto (guance rosse, gocce, vapore), 2° accaldato,
+// 1° fresco con uno scarpone da wading accanto; chi è fuori dal podio steso in una pozza di sudore. Una volta sola per
+// telefono e per giornata; giornate di più di 2 giorni fa: niente scena. Con "Riduci movimento" solo la frase.
+var K_WALKSEEN = "coppie.passi.visti.v1";
+var WALK_SCHERNO = [
+  "{ultimo}: {passi} passi. Anche la lumaca di Gandria è arrivata prima.",
+  "{ultimo} ha camminato così poco che il contapassi l'ha segnalato come disperso.",
+  "Per {ultimo} {passi} passi: il tragitto tenda–frigo–tenda, andata e ritorno.",
+  "{ultimo} sudato fradicio per {passi} passi. Messner piange, ma dal ridere.",
+  "{ultimo}, con {passi} passi in Valle Maggia non arrivi neanche al primo grotto.",
+  "{ultimo} ha chiesto l'elicottero per tornare dal fiume. Era a 200 metri.",
+  "Il cuore di {ultimo} batte forte. Le gambe, invece, sono in sciopero.",
+  "{ultimo}: {passi} passi e una doccia di sudore. Il conto non torna."
+];
+function walkSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_WALKSEEN), list = [], lim = (function () { var x = parse(today()); x.setDate(x.getDate() - 2); return ymd(x); })();
+  events.forEach(function (ev) {
+    if (!walkOn(ev) || eventPlayers(ev).indexOf(me.who) < 0) return;
+    Object.keys(ev.steps || {}).forEach(function (d) { if (d >= lim && walkRevealed(ev, d) && walkRank(ev, d).length >= 2) list.push({ ev: ev, d: d, key: ev.id + ":" + d }); });
+  });
+  if (seen === null) { if (events.length) lsSet(K_WALKSEEN, list.map(function (x) { return x.key; })); return; }   // prima volta: niente scene vecchie
+  var hit = list.filter(function (x) { return seen.indexOf(x.key) < 0; })[0];
+  if (!hit) return;
+  seen.push(hit.key); lsSet(K_WALKSEEN, seen.slice(-300));
+  walkAnim(hit.ev, hit.d);
+}
+function walkAnim(ev, d) {
+  var res = walkRank(ev, d); if (!res.length) return;
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var firsts = res.filter(function (r) { return r.pos === 1; }), lastPos = res[res.length - 1].pos;
+  var lasts = lastPos > 1 ? res.filter(function (r) { return r.pos === lastPos; }) : [];
+  var ov = el("div", "duelanim walkanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Passi svelati");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", "👣 Passi svelati: " + (firsts.length > 1 ? "vincono " : "vince ") + abeNames(firsts.map(function (r) { return r.name; })) + " con " + stepsTxt(firsts[0].n) + "!"));
+  if (lasts.length) cap.appendChild(el("div", "note trline", pickFit(WALK_SCHERNO, ev).replace(/\{ultimo\}/g, abeNames(lasts.map(function (r) { return r.name; }))).replace(/\{passi\}/g, stepsTxt(lasts[0].n))));
+  var done = false;
+  function close() { if (done) return; done = true; ov.remove(); setTimeout(walkSeenCheck, 300); }
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, 7000); return; }
+  var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 340 250"); svg.setAttribute("aria-hidden", "true"); svg.style.display = "block"; svg.style.width = "100%";
+  svg.innerHTML = '<defs><clipPath id="wk-c16"><circle r="15"/></clipPath><clipPath id="wk-c11"><circle r="10"/></clipPath></defs>'
+    + '<rect x="0" y="0" width="340" height="250" rx="10" fill="#eef3ea"/>'
+    + '<path d="M0 150 L60 95 L105 130 L170 70 L235 125 L280 92 L340 140 V250 H0Z" fill="#cfdcc6"/><path d="M150 88 L170 70 L190 88 L180 84 L170 92 L160 84Z" fill="#fff"/>'
+    + '<text x="170" y="26" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#3a4a2e">Chi ha camminato di più?</text>'
+    + '<rect x="0" y="200" width="340" height="50" fill="#a7b98f"/><g class="wk-pod"></g><g class="wk-last" opacity="0"></g>';
+  function mk(t, at, pnt) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); if (pnt) pnt.appendChild(e); return e; }
+  function face(g, who, r) {
+    var c = mk("g", {}, g); mk("circle", { r: r + 1, fill: "#e8e2d2", stroke: "#fff", "stroke-width": 2 }, c);
+    var ix = state.names.indexOf(who), src = ix >= 0 ? faceSrc(ix) : "";
+    if (src) mk("image", { x: -r, y: -r, width: 2 * r, height: 2 * r, "clip-path": "url(#wk-c" + (r > 12 ? 16 : 11) + ")", preserveAspectRatio: "xMidYMid slice", href: src }, c);
+    else { var tx = mk("text", { y: 4, "text-anchor": "middle", style: "font-size:" + (r > 12 ? 13 : 11) + "px;font-weight:600;fill:#5a4a2a" }, c); tx.textContent = (dn(who) || "?").charAt(0).toUpperCase(); }
+    return c;
+  }
+  function drop(g, x, y, cls) { mk("path", { d: "M" + x + " " + y + " q3 5 0 7 q-3 -2 0 -7z", fill: "#6fb6e3", "class": "wk-drop " + (cls || "") }, g); }
+  function sweat(f, pos) {                                                // più in basso, più sudato
+    if (pos === 1) return;
+    var a = pos === 2 ? .7 : .85, rx = pos === 2 ? 4 : 5;
+    mk("ellipse", { cx: -9, cy: 6, rx: rx, ry: rx * .6, fill: pos === 2 ? "#f08c8c" : "#e05a5a", opacity: a }, f);
+    mk("ellipse", { cx: 9, cy: 6, rx: rx, ry: rx * .6, fill: pos === 2 ? "#f08c8c" : "#e05a5a", opacity: a }, f);
+    drop(f, 17, -8);
+    if (pos >= 3) { drop(f, -19, -6, "wk-d2"); drop(f, 14, 4, "wk-d3"); var st = mk("g", { "class": "wk-steam", opacity: .7, stroke: "#9aa5a8", "stroke-width": 2, fill: "none", "stroke-linecap": "round" }, f); mk("path", { d: "M-7 -20 q-4 -6 0 -12" }, st); mk("path", { d: "M6 -20 q4 -6 0 -12" }, st); }
+  }
+  var pod = svg.querySelector(".wk-pod"), top3 = res.slice(0, 3), H = { 1: 66, 2: 46, 3: 32 }, X = [170, 95, 245], slots = [];
+  top3.forEach(function (r, i) {
+    var x = X[i], p = Math.min(r.pos, 3), h = H[p], g = mk("g", { transform: "translate(" + x + ",230)", opacity: 0 }, pod);
+    mk("rect", { x: -34, y: -h, width: 68, height: h, fill: r.pos === 1 ? "#e9dcc2" : "#d8c3a0", stroke: "#b08a4a" }, g);
+    var n = mk("text", { x: 0, y: -h / 2 + (p === 3 ? 2 : 0), "text-anchor": "middle", style: "font-size:16px;font-weight:600;fill:#5a3b1e" }, g); n.textContent = r.pos;
+    var sn = mk("text", { x: 0, y: -4, "text-anchor": "middle", style: "font-size:10px;fill:#5a3b1e" }, g); sn.textContent = stepsTxt(r.n);
+    var f = face(g, r.name, 15); f.setAttribute("transform", "translate(0," + (-h - 22) + ")"); sweat(f, p);
+    var pt = mk("text", { x: 0, y: -h - 46, "text-anchor": "middle", opacity: 0, style: "font-size:13px;font-weight:600;fill:#2e7d4f" }, g); pt.textContent = r.pts ? "+" + r.pts : "";
+    slots.push({ g: g, x: x, h: h, pt: pt, r: r });
+  });
+  // il primo: fresco, con lo scarpone da wading (suola in feltro) e qualche scintilla
+  var win = slots.filter(function (s) { return s.r.pos === 1; })[0] || slots[0];
+  var boot = mk("g", { transform: "translate(" + (win.x + 30) + "," + (200 - win.h - 14) + ")", opacity: 0 }, svg);
+  boot.innerHTML = '<path d="M-6 -20 H5 V-4 C11 -3 17 0 17 4 V7 H-7 Z" fill="#5f6b3a" stroke="#3d4524" stroke-width="1"/>'
+    + '<rect x="-8" y="7" width="26" height="4" rx="1.5" fill="#8b8f93"/><path d="M-6 -20 H5 V-17 H-6Z" fill="#4a5430"/>'
+    + '<g stroke="#e8dfc8" stroke-width="1"><path d="M-3 -15 L3 -13 M-3 -11 L3 -9 M-3 -7 L3 -5"/></g>'
+    + '<g fill="#fff3a6" stroke="#e6b422" stroke-width=".8"><path transform="translate(-58,-30)" d="M0 -6 l1.5 4.5 l4.5 1.5 l-4.5 1.5 l-1.5 4.5 l-1.5 -4.5 l-4.5 -1.5 l4.5 -1.5z"/><path transform="translate(-56,-2) scale(.7)" d="M0 -6 l1.5 4.5 l4.5 1.5 l-4.5 1.5 l-1.5 4.5 l-1.5 -4.5 l-4.5 -1.5 l4.5 -1.5z"/></g>';
+  var lastG = svg.querySelector(".wk-last"), side = lasts.filter(function (r) { return top3.indexOf(r) < 0; })[0];
+  if (side) {                                                             // fuori dal podio: steso nella pozza di sudore
+    lastG.setAttribute("transform", "translate(306,214)");
+    mk("ellipse", { cx: 0, cy: 6, rx: 26, ry: 5, fill: "#8fc3d6", opacity: .8 }, lastG);
+    mk("rect", { x: -20, y: -4, width: 26, height: 9, rx: 4, fill: "#c9a77a", transform: "rotate(-6)" }, lastG);
+    var lf = face(lastG, side.name, 10); lf.setAttribute("transform", "translate(14,-2) rotate(80)");
+    drop(lastG, 24, -18);
+    var ls = mk("text", { x: -4, y: -16, "text-anchor": "middle", style: "font-size:10px;fill:#5a3b1e" }, lastG); ls.textContent = stepsTxt(side.n);
+  }
+  box.appendChild(svg); box.appendChild(cap); cap.style.opacity = 0;
+  var T = [];
+  function at(ms, f) { T.push(setTimeout(function () { if (!done) f(); }, ms)); }
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  function tween(ms, dur, f) { at(ms, function () { var s = performance.now(); (function st(nw) { if (done) return; var t = Math.min(1, (nw - s) / dur); f(ease(t)); if (t < 1) requestAnimationFrame(st); })(s); }); }
+  var order = slots.slice().sort(function (a, b) { return b.r.pos - a.r.pos; });  // dal terzo al primo
+  order.forEach(function (s, i) {
+    var ms = 600 + i * 700;
+    tween(ms, 500, function (t) { s.g.setAttribute("opacity", t); s.g.setAttribute("transform", "translate(" + s.x + "," + (230 - 30 * t) + ")"); });
+    at(ms + 500, function () { s.pt.setAttribute("opacity", 1); });
+  });
+  var t1 = 600 + order.length * 700;
+  tween(t1 + 100, 700, function (t) { boot.setAttribute("opacity", t); });
+  tween(t1 + 900, 600, function (t) { lastG.setAttribute("opacity", t); });
+  at(t1 + 1600, function () { cap.style.opacity = 1; });
+  at(t1 + 9000, close);
+}
 // interruttore per gli amministratori (come la Messner Edition): spenta, cose e voti restano salvati ma non danno punti
 function abeSwitch(ev) {
   var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "abesw";
@@ -6459,7 +6574,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.56.20";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.57.20";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6538,6 +6653,7 @@ function rulesData() {
       "Non si pu\u00f2 scegliere se tra i pesci dell\u2019evento c\u2019\u00e8 il marscione. Se era gi\u00e0 accesa e il marscione arriva dopo, non conta finch\u00e9 il marscione resta tra i pesci.",
       "Il risultato resta segreto finch\u00e9 li hanno inseriti tutti, oppure fino alle " + WALK_HOUR + ":00, oppure finch\u00e9 un amministratore non preme \u201cSvela ora\u201d. Poi si vede in classifica.",
       "Chi ha camminato di pi\u00f9 prende " + WALK_PTS[0] + " punti, il secondo " + WALK_PTS[1] + ", il terzo " + WALK_PTS[2] + ". A pari passi, stessi punti. Contano solo nella classifica individuale.",
+      "Quando i passi di una giornata vengono svelati arriva una notifica a tutti i partecipanti e, aprendo l\u2019app, sale il podio dei passi: pi\u00f9 in basso sei, pi\u00f9 sei sudato. Il primo \u00e8 fresco come una rosa (con lo scarpone da wading ancora asciutto).",
       "Il voto dei passi pu\u00f2 confermare o ribaltare la classifica: il resto lo decide il fegato."
     ]],
     ["\ud83d\udc68\u200d\ud83c\udf73 Alessandro Borghese Edition", [
@@ -6853,6 +6969,7 @@ function vaiScroll() {
   else if (v.s === "duel") t = document.querySelector('.duel[data-duel="' + v.x + '"]');
   else if (v.s === "ck") t = document.querySelector('[data-ck="' + v.x + '"]');
   else if (v.s === "abe") t = document.querySelector(".card.abe");
+  else if (v.s === "walk") t = document.querySelector('.card.day[data-day="' + v.x + '"] .walk') || document.querySelector('.card.day[data-day="' + v.x + '"]');
   if (t) { try { t.scrollIntoView({ block: "start" }); } catch (e) { t.scrollIntoView(); } }
 }
 // rimedio per l'app ferma in sottofondo (iPhone): il service worker lascia l'indirizzo anche nella memoria del telefono
