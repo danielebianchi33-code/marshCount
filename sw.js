@@ -1,6 +1,6 @@
 // MarshCount - service worker: tiene l'app disponibile senza connessione e mostra le notifiche push.
 // Se pubblichi una nuova versione dei file, cambia il numero qui sotto.
-const CACHE = "marshcount-v104";
+const CACHE = "marshcount-v112";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -10,7 +10,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.indexOf("marshcount-slider") !== 0).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.indexOf("marshcount-slider") !== 0 && k !== "marshcount-vai").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -61,17 +61,19 @@ self.addEventListener("notificationclick", (e) => {
   let url = nd.url || "./";
   const act = e.action === "accept" || e.action === "refuse" ? e.action : "";
   if (nd.ck && act) url += (url.indexOf("?") >= 0 ? "&" : "?") + "a=" + act;   // l'app applica la scelta appena si apre
-  e.waitUntil(
+  const t = Date.now();
+  // Dove portare (3.51.19): l'indirizzo va all'app gi\u00e0 aperta con un messaggio e resta anche nella memoria del telefono
+  // ("marshcount-vai"), cos\u00ec l'app lo trova al risveglio anche se il messaggio si perde (iPhone con l'app ferma in sottofondo).
+  const keep = url !== "./" ? caches.open("marshcount-vai").then((c) => c.put("./__vai", new Response(JSON.stringify({ url: url, t: t }), { headers: { "Content-Type": "application/json" } }))).catch(() => {}) : Promise.resolve();
+  e.waitUntil(keep.then(() =>
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
         if ("focus" in c) {
-          if (nd.ck) c.postMessage({ type: "ck", ck: nd.ck, a: act });          // app già aperta: le diciamo quale biscotto e cosa fare
-          const cm = /[?&]chat=([^&]+)/.exec(url);                          // notifica della chat: l'app già aperta apre la chat
-          if (cm) c.postMessage({ type: "chat", ev: decodeURIComponent(cm[1]) });
+          if (url !== "./") c.postMessage({ type: "vai", url: url, t: t });   // app gi\u00e0 aperta: le diciamo dove andare
           return c.focus();
         }
       }
       return self.clients.openWindow(url);
     })
-  );
+  ));
 });

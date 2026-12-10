@@ -74,7 +74,11 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;font-family:ui
 .cdown{margin:8px 0 0;font-weight:700;color:var(--accent)}
 .walk{margin-top:12px;padding:10px 12px;border:1px dashed var(--border);border-radius:12px;background:var(--bg)}
 .walk .wt{font-weight:700}
-.borgtag{display:inline-block;margin:0 0 12px;padding:4px 10px;border:1px dashed var(--border);border-radius:999px;background:var(--bg);font-size:.85rem;font-weight:600}
+.abe .abit{display:flex;align-items:center;gap:8px;margin:4px 0}.abe .abth{width:40px;height:40px;object-fit:cover;border-radius:8px;cursor:pointer;flex:none}
+.abe .abres{padding:8px 0;border-top:1px solid var(--border)}.abe .abhd{display:flex;justify-content:space-between;gap:8px}.abe .abpts{font-weight:700;white-space:nowrap}
+.abe .abvi{margin:10px 0;padding:8px 10px;border:1px dashed var(--border);border-radius:12px}.abe .abrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0}
+.abe .abrow select{width:6.5em;flex:none}.abe .abwho{color:var(--muted);font-size:.9rem}.abe .abck{width:1.4em;flex:none}
+.messtag{display:inline-block;margin:0 0 12px;padding:4px 10px;border:1px dashed var(--border);border-radius:999px;background:var(--bg);font-size:.85rem;font-weight:600}
 .walk input{width:7.5em;flex:none}
 .walk .hrow span{flex:1}
 .seg .btn{flex:1;padding:10px 8px}
@@ -330,7 +334,8 @@ select{width:100%;padding:14px;font-size:1rem;border:1px solid var(--border);bor
 .chatimg{display:block;width:160px;max-width:100%;border-radius:10px;margin:2px 0 4px;cursor:zoom-in}
 .chatdel{background:none;border:0;padding:0;color:inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .chatbar{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
-.chatin{display:flex;gap:8px;align-items:flex-end}.chatin textarea{flex:1;min-height:42px;max-height:120px;resize:none;padding:10px 12px;border:1px solid var(--border);border-radius:20px;background:var(--card);color:var(--text);font:inherit}
+.chatin{display:flex;gap:8px;align-items:flex-end}
+.chatbar .chatback{display:block;max-width:100%;margin:0 0 6px;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.chatin textarea{flex:1;min-height:42px;max-height:120px;resize:none;padding:10px 12px;border:1px solid var(--border);border-radius:20px;background:var(--card);color:var(--text);font:inherit}
 .chatbtn{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:1.1rem;padding:0;cursor:pointer}
 .chatbtn.send{background:#ff6b35;border-color:#ff6b35;color:#fff}
 .chatph{display:flex;align-items:center;gap:8px;font-size:.88rem;margin-bottom:6px}.chatph img{width:44px;height:44px;object-fit:cover;border-radius:8px}
@@ -507,6 +512,9 @@ try {
   }
 } catch (e) {}
 events = lsGet(K_EV) || [];
+// Reinhold Messner Edition: fino alla 3.54.19 il campo si chiamava "borghese" (nome riservato alla nuova Alessandro Borghese Edition)
+function evMessnerFix(e) { if (e && "borghese" in e) { if (e.borghese) e.messner = true; delete e.borghese; } }
+events.forEach(evMessnerFix);
 var K_FISH = "coppie.pesci.v1";
 var fish = lsGet(K_FISH) || [];
 var draft = null;
@@ -642,18 +650,75 @@ function longDate(s) { return parse(s).toLocaleDateString("it-IT", { weekday: "l
 function shortDate(s) { return parse(s).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }); }
 
 // ---------- avatar ----------
+// ---------- SOPRANNOMI (3.54.19, deciso il 10.12.2026) ----------
+// Il nome dell'account (state.names, uguale al login nello script) \u00e8 la chiave di tutti i dati e non si cambia pi\u00f9 dal profilo.
+// Il soprannome (state.bios[i].nick) si vede al suo posto in tutta l'app: i testi mostrati passano da dnText, che sostituisce
+// i nomi interi (non dentro altre parole). Un osservatore della pagina lo applica a tutto ci\u00f2 che viene disegnato (anche le
+// animazioni); i testi scritti dagli utenti (chat, consigli) e gli elementi con data-raw restano come sono.
+var NICK_MAX = 24;
+function nickOf(n) { var i = state.names.indexOf(n), b = i >= 0 && state.bios[i]; var k = b && typeof b.nick === "string" ? b.nick.trim() : ""; return k && k !== n ? k : ""; }
+function dn(n) { return nickOf(n) || n; }
+var NICK = { key: null, re: null, map: null };
+function nickPrep() {
+  var map = {}, list = [];
+  state.names.forEach(function (n) { var k = n && nickOf(n); if (k) { map[n] = k; list.push(n); } });
+  var key = JSON.stringify(map); if (key === NICK.key) return;
+  NICK.key = key; NICK.map = map;
+  NICK.re = list.length ? new RegExp("(^|[^\\p{L}\\p{N}_])(" + list.map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).sort(function (a, b) { return b.length - a.length; }).join("|") + ")(?=$|[^\\p{L}\\p{N}_])", "gu") : null;
+}
+function dnText(t) {
+  if (typeof t !== "string" || !t) return t;
+  nickPrep(); if (!NICK.re) return t;
+  return t.replace(NICK.re, function (m, pre, nm) { return pre + NICK.map[nm]; });
+}
+var NICK_SEEN = typeof WeakMap === "function" ? new WeakMap() : null;
+function nickText(t) {
+  if (!t || !t.parentNode || (NICK_SEEN && NICK_SEEN.get(t) === t.data)) return;
+  var pe = t.parentNode;
+  if (pe.nodeType === 1 && (pe.closest("[data-raw]") || /^(SCRIPT|STYLE|TEXTAREA)$/.test(pe.nodeName))) return;
+  var v = dnText(t.data); if (v !== t.data) t.data = v;
+  if (NICK_SEEN) NICK_SEEN.set(t, t.data);
+}
+function nickNode(n) {
+  if (!n) return;
+  if (n.nodeType === 3) { nickText(n); return; }
+  if (n.nodeType !== 1) return;
+  nickPrep(); if (!NICK.re) return;
+  var w = document.createTreeWalker(n, 4, null), t, all = [];
+  while ((t = w.nextNode())) all.push(t);
+  all.forEach(nickText);
+}
+function nickStart() {
+  if (typeof MutationObserver !== "function" || !document.body) return;
+  new MutationObserver(function (ms) {
+    nickPrep(); if (!NICK.re) return;
+    ms.forEach(function (m) { for (var i = 0; i < m.addedNodes.length; i++) nickNode(m.addedNodes[i]); });
+  }).observe(document.body, { childList: true, subtree: true });
+  ["alert", "confirm", "prompt"].forEach(function (f) {                  // anche nelle finestre di conferma
+    var o = window[f]; if (typeof o !== "function") return;
+    window[f] = function (m) { var a = [].slice.call(arguments); a[0] = dnText(String(m == null ? "" : m)); return o.apply(window, a); };
+  });
+}
+// regole del soprannome: al massimo NICK_MAX caratteri, diverso dai nomi e dai soprannomi degli altri
+function nickErr(i, v) {
+  v = String(v || "").trim();
+  if (!v || v === state.names[i]) return "";
+  if (v.length > NICK_MAX) return "Al massimo " + NICK_MAX + " caratteri.";
+  var lv = v.toLowerCase(), clash = state.names.some(function (n, j) { return j !== i && n && (n.toLowerCase() === lv || (nickOf(n) || "").toLowerCase() === lv); });
+  return clash ? "Questo nome lo usa gi\u00e0 un altro pescatore." : "";
+}
 function avatar(name, cls) {
   var a = el("div", "av" + (cls ? " " + cls : ""));
   var i = state.names.indexOf(name);
   if (i >= 0 && faceSrc(i)) {
-    var im = el("img"); im.src = faceSrc(i); im.alt = name; a.appendChild(im);
-  } else a.textContent = (name || "?").charAt(0).toUpperCase();
+    var im = el("img"); im.src = faceSrc(i); im.alt = dn(name); a.appendChild(im);
+  } else a.textContent = (dn(name) || "?").charAt(0).toUpperCase();
   return a;
 }
 function fillAv(a, i) {
   a.innerHTML = "";
   if (faceSrc(i)) { var im = el("img"); im.src = faceSrc(i); im.alt = state.names[i]; a.appendChild(im); }
-  else a.textContent = (state.names[i] || "?").charAt(0).toUpperCase();
+  else a.textContent = (dn(state.names[i]) || "?").charAt(0).toUpperCase();
 }
 
 // ---------- foto ----------
@@ -751,6 +816,16 @@ function pk(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
 function totalPairs(ev) { var n = eventPlayers(ev).length; return n * (n - 1) / 2; }
 // Turni di un giorno: ogni turno è un elenco di gruppi (coppie o singoli). ev.days[d] = ultimo turno.
 function turnsOf(ev, d) { return (ev.turns && ev.turns[d]) || (ev.days[d] ? [ev.days[d]] : []); }
+// Chiusura dell'ultimo turno di una giornata (deciso il 9.12.2026): evento di un giorno con orario di pesca -> 30 minuti dopo
+// la fine (al massimo a mezzanotte); eventi di pi\u00f9 giorni o senza orario -> a mezzanotte. Dopo, solo gli amministratori correggono.
+var TURN_GRACE = 30;                                                       // minuti dopo la fine della pesca
+function dayCloseAt(ev, d) {
+  var p = d.split("-"), mid = new Date(+p[0], +p[1] - 1, +p[2] + 1).getTime();   // mezzanotte alla fine del giorno d (ora del telefono)
+  var h = ev.hours && ev.hours[d];
+  if (ev.start !== ev.end || !hoursOk(h)) return mid;
+  return Math.min(mid, new Date(+p[0], +p[1] - 1, +p[2]).getTime() + (hm(h.to) + TURN_GRACE) * 60000);
+}
+function dayClosed(ev, d) { return Date.now() >= dayCloseAt(ev, d); }
 // Coppie già uscite nel "giro" corrente: quando sono uscite tutte le combinazioni si riparte da zero.
 function usedPairs(ev, skipDay, skipTurn) {
   var pl = eventPlayers(ev), used = {}, n = 0, tot = totalPairs(ev);
@@ -938,6 +1013,7 @@ function go(screen, id) { if (screen === "home" && view.screen !== "home" && win
 function render() {
   var app = $("app"); app.innerHTML = "";
   if (CKP) ckTry();                                                     // aperto da una notifica di un biscotto
+  if (VAI) vaiTry();                                                    // aperto da un'altra notifica
   if (authGet()) { var lb = lateBox(); if (lb) app.appendChild(lb); }   // avvisi di cose arrivate troppo tardi al foglio
   if (STORE.fail) {                                                       // memoria del telefono piena: senza ironia
     var sf = el("div", "card late"); sf.setAttribute("role", "alert");
@@ -1411,7 +1487,8 @@ function renderNew(app) {
       if (!hoursOk(oh)) { err.textContent = "Controlla l\u2019orario: l\u2019ora di fine deve venire dopo quella di inizio."; return; }
       ev.hours = {}; ev.hours[rg[0]] = oh;
     }
-    if (abc.checked && !evMarsc(ev)) ev.borghese = true;                                         // Reinhold Messner Edition
+    if (abc.checked && !evMarsc(ev)) ev.messner = true;                                         // Reinhold Messner Edition
+    if (abec.checked) ev.abe = { on: 1 };                                                       // Alessandro Borghese Edition
     events.push(ev); saveEvents(); go("event", ev.id);
   };
   var ids = [];
@@ -1446,6 +1523,11 @@ function renderNew(app) {
   var abw = el("div"); abw.appendChild(el("span", "", "Reinhold Messner Edition"));
   var abn = el("div", "note", "Una sorpresa che si scopre solo a fine giornata, in classifica. Fino ad allora: acqua in bocca."); abn.style.margin = "2px 0 0";
   abw.appendChild(abn); abl.appendChild(abc); abl.appendChild(abw);
+  var abel = el("div", "pick"); abel.style.marginTop = "10px"; abel.style.cursor = "default";   // Alessandro Borghese Edition: si spunta solo toccando la casella
+  var abec = el("input"); abec.type = "checkbox"; abec.id = "abechk"; abec.style.cursor = "pointer"; abec.setAttribute("aria-label", "Alessandro Borghese Edition");
+  var abew = el("div"); abew.appendChild(el("span", "", "Alessandro Borghese Edition"));
+  var aben = el("div", "note", "Ognuno porta qualcosa da mangiare o da bere, tutti votano: il voto pi\u00f9 alto si prende il podio. Confermi o ribalti?"); aben.style.margin = "2px 0 0";
+  abew.appendChild(aben); abel.appendChild(abec); abel.appendChild(abew);
   var l4 = el("label", "f", "Pesci pescabili (opzionale)");
   var abx = el("div", "note", "Non disponibile con il marscione tra i pesci."); abx.style.margin = "2px 0 0"; abx.style.display = "none"; abw.appendChild(abx);
   function updAb() {                                                            // col marscione la Reinhold Messner Edition non si pu\u00f2 scegliere
@@ -1454,7 +1536,7 @@ function renderNew(app) {
     abl.style.opacity = mz ? ".55" : ""; abx.style.display = mz ? "" : "none";
   }
   var pk = fishPicker(ids, function () { updAb(); }, false);
-  [l1, n, l2, s, l3, e, l0, nt0, pp, mbox, awBox, one, abl, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
+  [l1, n, l2, s, l3, e, l0, nt0, pp, mbox, awBox, one, abl, abel, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
   updOne();
 }
 
@@ -1552,7 +1634,7 @@ function chatSend(ev, text, ph) {
   if (syncCfg()) {                                                        // notifica raggruppata: lo script ne manda al massimo una ogni 10 minuti per chat
     var q = lsGet(K_NQ) || [];
     q.push({ id: "chat-" + m.id, chat: ev.id, who: me.who, t: Date.now(), title: "💬 Nuovi messaggi nella chat " + (ev.gen ? "generale" : "di " + ev.name),
-      body: me.who + ": " + (text ? (text.length > 120 ? text.slice(0, 119) + "…" : text) : "📷 Foto"), url: "./?chat=" + encodeURIComponent(ev.id) });
+      body: (typeof dn === "function" ? dn(me.who) : me.who) + ": " + (text ? (text.length > 120 ? text.slice(0, 119) + "…" : text) : "📷 Foto"), url: "./?chat=" + encodeURIComponent(ev.id) });
     lsSet(K_NQ, q); notifFlush();
   }
   chatMarkRead(ev);
@@ -1575,7 +1657,7 @@ function chatBox(ev) {
   if (!l.length) c.appendChild(el("p", "note", "Ancora nessun messaggio. Rompi il ghiaccio (quello del lago lascialo stare)."));
   l.forEach(function (m) {
     var ln = el("div", "chatprev"); ln.appendChild(el("b", "", m.who + ": "));
-    ln.appendChild(document.createTextNode(m.text || "📷 Foto")); if (m.text && m.photo) ln.appendChild(document.createTextNode(" 📷"));
+    var lt = el("span", "", m.text || "📷 Foto"); lt.setAttribute("data-raw", ""); ln.appendChild(lt); if (m.text && m.photo) ln.appendChild(document.createTextNode(" 📷"));
     c.appendChild(ln);
   });
   var b = el("button", "btn main", "Apri la chat"); b.type = "button"; b.style.marginTop = "10px";
@@ -1591,7 +1673,7 @@ function chatGenBox() {
   if (!l.length) sec.appendChild(el("p", "note", "Per tutto quello che non sta in un evento: uscite da organizzare, mosche da costruire, scuse da preparare."));
   l.forEach(function (m) {
     var ln = el("div", "chatprev"); ln.appendChild(el("b", "", m.who + ": "));
-    ln.appendChild(document.createTextNode(m.text || "📷 Foto")); if (m.text && m.photo) ln.appendChild(document.createTextNode(" 📷"));
+    var lt = el("span", "", m.text || "📷 Foto"); lt.setAttribute("data-raw", ""); ln.appendChild(lt); if (m.text && m.photo) ln.appendChild(document.createTextNode(" 📷"));
     sec.appendChild(ln);
   });
   var b = el("button", "btn main", "Apri la chat"); b.type = "button"; b.style.marginTop = "10px";
@@ -1611,7 +1693,7 @@ function chatBubble(ev, m, me) {
     im.onclick = function () { photoView({ id: m.id, photo: m.photo, fish: "💬 Chat", who: m.who }); };
     b.appendChild(im);
   }
-  if (m.text) b.appendChild(el("div", "chattx", m.text));
+  if (m.text) { var ctx = el("div", "chattx", m.text); ctx.setAttribute("data-raw", ""); b.appendChild(ctx); }   // testo scritto: niente soprannomi
   var ft = el("div", "chattm", chatTime(m.t));
   if (chatCanDel(m)) {
     var del = el("button", "chatdel", "Elimina"); del.type = "button";
@@ -1650,6 +1732,8 @@ function renderChat(app) {
   app.appendChild(el("h1", "", ev.gen ? "💬 Chat generale" : "💬 Chat dell’evento"));
   app.appendChild(el("div", "chatl"));
   var bar = el("div", "chatbar");
+  var back2 = el("button", "link chatback", back.textContent); back2.type = "button"; back2.onclick = back.onclick;   // anche in basso: niente scorrere fino in cima
+  bar.appendChild(back2);
   var prev = el("div", "chatph"); bar.appendChild(prev);
   var row = el("div", "chatin");
   var pb = el("button", "chatbtn", "📷"); pb.type = "button"; pb.setAttribute("aria-label", "Aggiungi una foto");
@@ -1881,6 +1965,7 @@ var ADDC = {};                                                            // riq
 function quickCatchWho(ev) {
   var td = today(), a = authGet();
   if (!a || !(ev.start <= td && td <= ev.end) || !ev.days[td]) return [];
+  if (dayClosed(ev, td) && !isAdmin()) return [];                          // turno chiuso: niente pulsante per i pescatori
   var me = a.who, out = [];
   ev.days[td].forEach(function (g) {
     if (isAdmin() || g.indexOf(me) >= 0) g.forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
@@ -1939,7 +2024,7 @@ function renderEvent(app) {
   }
   var done = Object.keys(ev.days).length;
   app.appendChild(el("p", "sub", shortDate(ev.start) + " \u2192 " + shortDate(ev.end) + " \u00b7 " + done + "/" + all.length + (solosOnly ? " giorni" : " giorni con coppie")));
-  if (walkOn(ev)) app.appendChild(el("p", "borgtag", "\ud83d\udc63 Reinhold Messner Edition attiva"));   // si vede subito se \u00e8 accesa
+  if (walkOn(ev)) app.appendChild(el("p", "messtag", "\ud83d\udc63 Reinhold Messner Edition attiva"));   // si vede subito se \u00e8 accesa
   var qcb = quickCatchBox(ev); if (qcb) app.appendChild(qcb);              // \ud83d\udc1f Aggiungi cattura (evento in corso)
   var npl0 = eventPlayers(ev).length;
   if (npl0 <= 3) app.appendChild(el("p", "note", "Con " + npl0 + " partecipanti ognuno pesca da solo: non ci sono coppie da sorteggiare e conta solo il punteggio singolo."));
@@ -1964,6 +2049,7 @@ function renderEvent(app) {
   rc.style.marginBottom = "14px";
   var cbx = ceremonyBox(ev); if (cbx) app.appendChild(cbx);                // cerimonia di chiusura (a evento finito)
   app.appendChild(rc);
+  if (abeOn(ev)) app.appendChild(abeBox(ev));                               // Alessandro Borghese Edition
   app.appendChild(chatBox(ev));                                             // chat dell'evento, subito sotto la classifica
   app.appendChild(bookBox(ev));                                             // libro dell'evento, sotto la classifica (lo vedono tutti)
   app.appendChild(eventCupsBox(ev));                                        // coppe dell'evento (una per specie pescata)
@@ -2006,7 +2092,8 @@ function renderEvent(app) {
     da.className = "awd";
     app.appendChild(da);
   }
-  if (adm) app.appendChild(borgSwitch(ev));                                 // Reinhold Messner Edition: accesa / spenta
+  if (adm) app.appendChild(messSwitch(ev));                                 // Reinhold Messner Edition: accesa / spenta
+  if (adm) app.appendChild(abeSwitch(ev));                                  // Alessandro Borghese Edition: accesa / spenta
   if (adm) app.appendChild(msgBox(ev));                                      // messaggio scritto a mano ai partecipanti
   var plan = awPlan(ev);
   if (plan) app.appendChild(el("p", "note", plan.daily
@@ -2014,7 +2101,7 @@ function renderEvent(app) {
     : "Tutti pescano con tutti: " + plan.N + " turni da " + durTxt(plan.L) + " (" + durTxt(plan.T) + " di pesca in totale). Quando \u00e8 ora, un amministratore preme \u201cCambia coppie\u201d."));
   var err = el("div", "err"); err.setAttribute("role", "alert");
   all.forEach(function (d) {
-    var c = el("div", "card day");
+    var c = el("div", "card day"); c.dataset.day = d;                       // per le notifiche (vaiScroll)
     var t = el("div", "d", longDate(d));
     if (d === today()) t.appendChild(el("span", "badge", "Oggi"));
     c.appendChild(t);
@@ -2345,7 +2432,7 @@ function renderFish(app) {
   var spc = el("input"); spc.type = "checkbox"; spc.checked = !!draft.special;
   spc.onchange = function () { draft.special = spc.checked; };
   var spt = el("span", "", "Attiva l’opzione mangiato/arpionato per questo pesce");
-  var sps = el("div", "note", "Invece di \u201ca mosca / retrograda\u201d si sceglie \u201cmangiato\u201d (punteggio pieno) o \u201carpionato\u201d (\u22120,5)."); sps.style.margin = "2px 0 0";
+  var sps = el("div", "note", "Invece di \u201ca mosca / retrograda\u201d si sceglie \u201cmangiato\u201d (punteggio pieno) o \u201carpionato\u201d (\u22120,5). Poi dove: batimetrie importanti (pieno), sottoriva (\u22120,5) o a vista (\u22121)."); sps.style.margin = "2px 0 0";
   var spw = el("div"); spw.appendChild(spt); spw.appendChild(sps);
   spl.appendChild(spc); spl.appendChild(spw); app.appendChild(spl);
   var dyl = el("label", "pick"); dyl.style.marginTop = "8px";
@@ -2539,8 +2626,11 @@ function renderProfile(app) {
       box.appendChild(ph);
     }
     box.appendChild(el("h1", "", state.names[i] || "Senza nome"));
+    if (nickOf(state.names[i])) { var acc = el("div", "note", "Account: " + state.names[i]); acc.setAttribute("data-raw", ""); box.appendChild(acc); }
     box.appendChild(el("div", "fun", "\ud83c\udfad " + (bio.fun || "Nessuna caratteristica ancora")));
     app.appendChild(box);
+    var me0 = authGet();
+    if (me0 && (me0.who === state.names[i] || isAdmin())) app.appendChild(nickBox(i));   // soprannome: lui stesso e gli amministratori
     var d = el("p", "desc", bio.desc || (isAdmin() ? "Nessuna descrizione ancora. Tocca \u201cModifica profilo\u201d per aggiungerla." : "Nessuna descrizione ancora."));
     if (!bio.desc) d.style.color = "var(--muted)";
     app.appendChild(d);
@@ -2622,19 +2712,39 @@ function renderProfile(app) {
   drawBig();
   app.appendChild(bigWrap);
 
-  var l1 = el("label", "f", "Nome"); l1.htmlFor = "pname";
-  var n = el("input"); n.type = "text"; n.id = "pname"; n.value = state.names[i]; n.autocomplete = "off";
-  n.oninput = function () { state.names[i] = n.value.trim(); savePart(); };
+  var l1 = el("label", "f", "Nome dell\u2019account (fisso)"); l1.htmlFor = "pname";
+  var n = el("input"); n.type = "text"; n.id = "pname"; n.value = state.names[i]; n.autocomplete = "off"; n.readOnly = true; n.disabled = true;   // chiave di tutti i dati: non si cambia
   var l2 = el("label", "f", "Caratteristica divertente"); l2.htmlFor = "pfun";
   var f = el("input"); f.type = "text"; f.id = "pfun"; f.value = bio.fun; f.placeholder = "Es. Perde sempre l\u2019esca"; f.autocomplete = "off";
   f.oninput = function () { bio.fun = f.value; savePart(); };
   var l3 = el("label", "f", "Descrizione"); l3.htmlFor = "pdesc";
   var t = el("textarea", "bio"); t.id = "pdesc"; t.value = bio.desc; t.placeholder = "Due righe su di lui o su di lei\u2026";
   t.oninput = function () { bio.desc = t.value; savePart(); };
-  var nt = el("p", "note", "Se cambi il nome, i giorni già sorteggiati e le catture già inserite restano con il nome precedente: per unirli usa \u201c\ud83e\udde9 Nomi da sistemare\u201d nella pagina dell\u2019evento. Attenzione: il nome deve restare uguale a quello con cui questa persona fa il login, altrimenti non potr\u00e0 pi\u00f9 registrare pesci n\u00e9 panini.");
+  var nt0 = el("p", "note", "Il nome dell\u2019account tiene insieme catture, coppie, punti e accesso: non si cambia. Per farti chiamare diversamente usa il soprannome."); nt0.setAttribute("data-raw", "");
   var ok = el("button", "btn main", "Fatto"); ok.style.marginTop = "20px";
   ok.onclick = function () { profEdit = false; render(); window.scrollTo(0, 0); };
-  [l1, n, nt, l2, f, l3, t, skEditor(bio), ok].forEach(function (x) { app.appendChild(x); });
+  [l1, n, nt0, nickBox(i), l2, f, l3, t, skEditor(bio), ok].forEach(function (x) { app.appendChild(x); });
+}
+
+// riquadro "Soprannome" (profilo): lo cambia il pescatore stesso o un amministratore; vuoto = si vede il nome dell'account
+function nickBox(i) {
+  var w = el("div", "nickbox"); w.setAttribute("data-raw", ""); w.style.margin = "14px 0";
+  var lb = el("label", "f", "Soprannome"); lb.htmlFor = "pnick";
+  var inp = el("input"); inp.type = "text"; inp.id = "pnick"; inp.maxLength = NICK_MAX; inp.autocomplete = "off";
+  inp.value = nickOf(state.names[i]); inp.placeholder = "Es. Dr. " + state.names[i];
+  var bt = el("button", "btn small", "Salva soprannome"); bt.type = "button"; bt.style.marginTop = "8px";
+  var msg = el("div", "note"); msg.setAttribute("role", "status");
+  var nt = el("p", "note", "Si vede al posto di \u201c" + state.names[i] + "\u201d in tutta l\u2019app: classifiche, riquadri, chat, frasi e notifiche. Lascialo vuoto per usare il nome."); nt.style.margin = "4px 0 0";
+  bt.onclick = function () {
+    var v = inp.value.trim(), e = nickErr(i, v);
+    if (e) { msg.className = "err"; msg.textContent = e; return; }
+    if (!state.bios[i]) state.bios[i] = { desc: "", fun: "" };
+    if (v && v !== state.names[i]) state.bios[i].nick = v; else delete state.bios[i].nick;
+    savePart();
+    var y = window.scrollY; render(); window.scrollTo(0, y);
+  };
+  [lb, inp, bt, msg, nt].forEach(function (x) { w.appendChild(x); });
+  return w;
 }
 
 // ---------- SINCRONIZZAZIONE (Google Fogli) ----------
@@ -2673,7 +2783,8 @@ function syncBuild() {
     var er = { id: ev.id, name: ev.name, start: ev.start, end: ev.end, fish: ev.fish || [], players: ev.players || null, soloOrder: ev.soloOrder || null, mode5: ev.mode5 || null };
     if (ev.allWith) er.allWith = true;                 // tutti pescano con tutti
     if (ev.hours && Object.keys(ev.hours).length) er.hours = ev.hours;   // orari di pesca per giorno (un elenco vuoto non si invia)
-    if (ev.borghese) er.borghese = true;               // Reinhold Messner Edition
+    if (ev.messner) er.messner = true;                 // Reinhold Messner Edition
+    if (ev.abe && Object.keys(ev.abe).length) er.abe = ev.abe;   // Alessandro Borghese Edition (on, open, edit, rev)
     if (ev.reveal && Object.keys(ev.reveal).length) er.reveal = ev.reveal;   // giorni svelati a mano
     if (ev.awards && Object.keys(ev.awards).length) er.awards = ev.awards;   // premi del giorno (bacheca dei trofei)
     if (ev.cups && Object.keys(ev.cups).length) er.cups = ev.cups;           // coppe dell'evento (una per specie)
@@ -2687,20 +2798,24 @@ function syncBuild() {
     Object.keys(ev.duels || {}).forEach(function (d) { (ev.duels[d] || []).forEach(function (du) { if (du.id) m["duel:" + ev.id + ":" + d + ":" + du.id] = JSON.stringify(du); }); });
     Object.keys(ev.book || {}).forEach(function (id) { m["ntf:" + ev.id + ":" + id] = JSON.stringify(ev.book[id]); });   // libro dell'evento (lo scrive solo lo script)
     Object.keys(ev.chat || {}).forEach(function (id) { m["chat:" + ev.id + ":" + id] = JSON.stringify(ev.chat[id]); });   // chat dell'evento
+    Object.keys(ev.abeItems || {}).forEach(function (n) { if (ev.abeItems[n]) m["abp:" + ev.id + ":" + n] = JSON.stringify(ev.abeItems[n]); });   // Borghese: cose portate
+    Object.keys(ev.abeVotes || {}).forEach(function (n) { if (ev.abeVotes[n]) m["abv:" + ev.id + ":" + n] = JSON.stringify(ev.abeVotes[n]); });   // Borghese: voti (degli altri: {hid:1})
   });
   return m;
 }
 // Confronta con l'ultimo stato noto: marca come modificati i record cambiati e come eliminati quelli spariti
 function syncDetect(meta) {
   var cur = syncBuild(), now = Date.now();
+  var meW = typeof authGet === "function" ? (authGet() || {}).who : null;
+  function notMine(k) { return k.indexOf("abv:") === 0 && k.split(":").slice(2).join(":") !== meW; }   // voti della Borghese: si mandano solo i propri
   Object.keys(cur).forEach(function (k) {
-    if (k.indexOf("ntf:") === 0) return;              // libro dell'evento: lo scrive solo lo script, l'app non lo invia mai
+    if (k.indexOf("ntf:") === 0 || notMine(k)) return;   // libro dell'evento: lo scrive solo lo script, l'app non lo invia mai
     var h = syncHash(cur[k]), r = meta.recs[k];
     if (r && r.force) return;                         // in attesa della versione del foglio
     if (!r || r.d || r.h !== h) meta.recs[k] = { u: now, h: h, d: 0, sent: false };
   });
   Object.keys(meta.recs).forEach(function (k) {
-    if (k.indexOf("ntf:") === 0) return;              // ...e non lo cancella mai
+    if (k.indexOf("ntf:") === 0 || notMine(k)) return;   // ...e non lo cancella mai
     if (!(k in cur) && !meta.recs[k].d) meta.recs[k] = { u: now, h: "", d: 1, sent: false };
   });
   return cur;
@@ -2756,11 +2871,13 @@ function syncPut(r) {
     if (v.mode5) ev.mode5 = v.mode5;
     ev.allWith = !!v.allWith;
     if (v.hours) ev.hours = v.hours;
-    ev.borghese = !!v.borghese;
+    ev.messner = !!(v.messner || v.borghese);                            // "borghese" = nome vecchio (fino alla 3.54.19)
+    delete ev.borghese;
     ev.reveal = v.reveal || {};
     ev.awards = v.awards || {};
     ev.cups = v.cups || {};
     if (v.ceremony) ev.ceremony = v.ceremony; else delete ev.ceremony;
+    if (v.abe) ev.abe = v.abe; else delete ev.abe;                       // Alessandro Borghese Edition
     return;
   }
   if (t === "chat" && p[1] === "gen") {                 // chat generale: chat:gen:id
@@ -2798,6 +2915,12 @@ function syncPut(r) {
     ev2.duels[d] = dl;
     return;
   }
+  if (t === "abp" || t === "abv") {                    // Borghese: abp:evento:nome (cosa portata), abv:evento:nome (voti)
+    var ak = t === "abp" ? "abeItems" : "abeVotes", an = p.slice(2).join(":");
+    if (!ev2[ak]) ev2[ak] = {};
+    if (r.d) delete ev2[ak][an]; else ev2[ak][an] = v;
+    return;
+  }
   if (t === "step") {                                  // passi della Messner Edition: step:evento:giorno:nome
     if (!ev2.steps) ev2.steps = {};
     var sd = ev2.steps[d] || (ev2.steps[d] = {}), nm = p.slice(3).join(":");
@@ -2813,15 +2936,16 @@ function syncPut(r) {
 }
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
-  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14 };
+  var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14, abp: 15, abv: 16 };
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
     return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
   });
   recs.sort(function (a, b) { return pr[a.k.split(":")[0]] - pr[b.k.split(":")[0]]; });
   SYNC.applying = true;
-  var wOnF = typeof walkOn === "function" && typeof evMarsc === "function" ? walkOn : function (e) { return !!e.borghese; };
-  var borg0 = {}; events.forEach(function (e) { borg0[e.id] = wOnF(e); });   // per riconoscere le correzioni della Messner Edition
+  var wOnF = typeof walkOn === "function" && typeof evMarsc === "function" ? walkOn : function (e) { return !!e.messner; };
+  var wOnF0 = wOnF; wOnF = function (e) { return wOnF0(e) + "|" + (typeof abeReady === "function" ? abeReady(e) : ""); };   // + verdetto della Borghese
+  var mess0 = {}; events.forEach(function (e) { mess0[e.id] = wOnF(e); });   // per riconoscere le correzioni della Messner Edition
   recs.forEach(function (r) { try { syncPut(r); } catch (e) {} });
   var cur = syncBuild();
   recs.forEach(function (r) {
@@ -2830,7 +2954,7 @@ function syncApply(meta, recs, detect) {
   if (recs.length) { lsSet(K_EV, events); if (typeof fishStore === "function") { fishStore(); partStore(); } else { lsSet(K_FISH, fish); lsSet(K_PART, state); } lsSet(K_IDEAS, ideas); lsSet(K_MIS, MIS); }
   SYNC.applying = false;
   if (recs.length) { try { var oldSnap = RK.snap; RK.snap = rankSnapshot();
-    if (oldSnap) events.forEach(function (e) { if (e.id in borg0 && borg0[e.id] !== wOnF(e) && RK.snap[e.id]) oldSnap[e.id] = RK.snap[e.id]; });   // Messner Edition accesa o spenta: correzione, niente sorpassi
+    if (oldSnap) events.forEach(function (e) { if (e.id in mess0 && mess0[e.id] !== wOnF(e) && RK.snap[e.id]) oldSnap[e.id] = RK.snap[e.id]; });   // Messner Edition accesa o spenta: correzione, niente sorpassi
     if (oldSnap && typeof ovDetect === "function") ovDetect(oldSnap, RK.snap); } catch (e) {} }   // i sorpassi altrui non li notifica questo telefono (ma la scena s\u00ec, se riguarda me)
   return recs.length;
 }
@@ -2890,7 +3014,7 @@ function syncNow() {
     applied += syncApply(meta, resp.records || [], meta.joined); if (!SYNC.again) meta.since = resp.now; lsSet(K_SMETA, meta);
   }
   function pending() {
-    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14 };
+    var cur = syncDetect(meta), out = [], pri = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14, abp: 15, abv: 16 };
     Object.keys(meta.recs).forEach(function (k) {
       var r = meta.recs[k];
       if (!r.sent) out.push(r.d ? { k: k, u: r.u, d: 1 } : { k: k, u: r.u, d: 0, v: cur[k] });
@@ -3317,7 +3441,7 @@ function photoUploadPending() {
     (items || []).forEach(function (it) {
       chain = chain.then(function () {
         if (/^(fish|face|big):/.test(it.id)) return photoUploadOwn(cfg, it);
-        var f = findCatch(it.id) || findChat(it.id);                  // cattura o messaggio della chat
+        var f = findCatch(it.id) || findChat(it.id) || (typeof findAbe === "function" ? findAbe(it.id) : null);   // cattura, messaggio della chat o cosa della Borghese
         if (!f || !f.c.photo) return qDel(it.id);                 // la cattura (o il messaggio) non esiste più
         return photoPost(cfg, { action: "upload", name: it.name, mime: "image/jpeg", data: String(it.data).split(",")[1] })
           .then(function (resp) {
@@ -3694,10 +3818,11 @@ function notifBuild(c, ev) {
     title: "\ud83c\udfa3 " + c.who + " ha preso: " + c.fish,
     body: ptsTxt(c.points) + ". " + pushPhrase(c.who, c.fish, c.points, ev) };
 }
-function notifyCatch(c, ev) {
+function notifyCatch(c, ev, d) {
   if (!syncCfg()) return;
-  var q = lsGet(K_NQ) || [];
-  q.push(notifBuild(c, ev)); lsSet(K_NQ, q);
+  var q = lsGet(K_NQ) || [], n = notifBuild(c, ev);
+  if (ev && d) n.url = vaiUrl("pesc", ev.id, d + ":" + c.who);          // tocco: riquadro di chi ha pescato
+  q.push(n); lsSet(K_NQ, q);
   notifFlush();
 }
 // invia le notifiche in coda (subito, oppure quando torna la rete); quelle più vecchie di 12 ore si scartano
@@ -3711,7 +3836,7 @@ function notifFlush() {
   var chain = Promise.resolve();
   q.forEach(function (n) {
     chain = chain.then(function () {
-      return photoPost(cfg, { action: "notify", id: n.id, ev: n.ev, chat: n.chat, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.title, body: n.body, url: n.url || "./" })
+      return photoPost(cfg, { action: "notify", id: n.id, ev: n.ev, chat: n.chat, who: n.who, toWho: n.toWho, to: n.to, device: deviceId(), title: n.chat || typeof dnText !== "function" ? n.title : dnText(n.title), body: n.chat || typeof dnText !== "function" ? n.body : dnText(n.body), url: n.url || "./" })
         .then(function () { lsSet(K_NQ, (lsGet(K_NQ) || []).filter(function (x) { return x.id !== n.id; })); })
         .catch(function () {});                                     // resta in coda e si riprova
     });
@@ -3969,7 +4094,7 @@ function ideasBox() {
       var hd = el("div", "idwho"); hd.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:6px";   // chi l'ha proposto
       var av = x.who ? avatar(x.who) : el("div", "av", "?"); av.style.cssText = "width:26px;height:26px;font-size:13px;flex:none";
       hd.appendChild(av); hd.appendChild(el("b", "", x.who || "Autore misterioso")); c.appendChild(hd);
-      var tx = el("div", "", x.text); tx.style.whiteSpace = "pre-wrap"; tx.style.wordBreak = "break-word";
+      var tx = el("div", "", x.text); tx.setAttribute("data-raw", ""); tx.style.whiteSpace = "pre-wrap"; tx.style.wordBreak = "break-word";
       if (x.done) { tx.style.textDecoration = "line-through"; tx.style.color = "var(--muted)"; }
       c.appendChild(tx);
       c.appendChild(el("div", "note", (x.done ? "\u2705 Completato il " + ideasDate(x.doneAt || x.t) + " \u00b7 " : "") + (x.who ? "Proposto da " + x.who + " il " + ideasDate(x.t) : "Proposto il " + ideasDate(x.t) + ", prima che i consigli avessero un nome")));
@@ -4270,6 +4395,7 @@ function rankCheck() {
       var q = lsGet(K_NQ) || [];
       q.push({ id: "ov:" + ev.id + ":" + x + ":" + by.join("+") + ":" + b[x].total + ":" + by.map(function (y) { return b[y].total; }).join("+"),
         toWho: x, t: Date.now(), ev: ev.id,
+        url: vaiUrl("rank", ev.id),                                       // tocco: classifica completa dell'evento
         title: "\ud83d\udcc9 Sorpasso! Ti ha superato " + chi,
         body: rankPhrase(many, chi, ev) + " Ora sei a " + ptsTxt(b[x].total) + "." });
       lsSet(K_NQ, q);
@@ -4421,7 +4547,7 @@ function photoPullAll() {
 // o fino alle 21:00 di quel giorno, o finché un amministratore lo svela. Podio 3 / 2 / 1, solo classifica individuale.
 var WALK_PTS = [3, 2, 1], WALK_HOUR = 21, WALK_MAX = 200000;
 // conta davvero? accesa e senza marscione tra i pesci (col marscione non si pu\u00f2 scegliere e, se gi\u00e0 accesa, non conta)
-function walkOn(ev) { return !!(ev && ev.borghese) && !evMarsc(ev); }
+function walkOn(ev) { return !!(ev && ev.messner) && !evMarsc(ev); }
 function stepsOf(ev, d) { return (ev.steps && ev.steps[d]) || {}; }
 function walkRevealed(ev, d) {
   if (!walkOn(ev)) return false;
@@ -4444,27 +4570,261 @@ function walkPts(ev, d, name) {
   return r ? r.pts : 0;
 }
 function stepsTxt(n) { return Number(n).toLocaleString("it-CH"); }
+// ---------- ALESSANDRO BORGHESE EDITION (3.55.20, deciso il 10.12.2026) ----------
+// Una volta per evento: ognuno porta qualcosa da mangiare o da bere (abp:evento:nome) e vota le cose degli altri
+// (abv:evento:nome) da 0 a 6, a passi di 0,25, su quattro caratteristiche. I voti degli altri restano nello script
+// fino allo svelamento (sui telefoni arriva solo {hid:1} = "ha votato"). Svela un amministratore, solo quando hanno votato
+// tutti; si sommano tutti i voti: 5, 3 e 1 punti (ex aequo: stesso posto e stessi punti), solo nella classifica individuale.
+// Campo dell'evento: ev.abe = { on, open, edit, rev } (MAI "borghese": è il nome vecchio della Messner Edition).
+var ABE_CRIT = [["q", "Qualità"], ["o", "Originalità"], ["r", "Ricercatezza"], ["t", "Territorialità"]];
+var ABE_PTS = [5, 3, 1], ABE_MAX = 6, ABE_NAME_MAX = 60;
+function abeOn(ev) { return !!(ev && ev.abe && ev.abe.on); }
+function abeRevealed(ev) { return abeOn(ev) && !!ev.abe.rev; }
+function abeItems(ev) { var it = ev.abeItems || {}; return eventPlayers(ev).filter(function (n) { return it[n] && it[n].name; }).map(function (n) { return it[n]; }); }
+function abeVoted(ev, n) { var v = (ev.abeVotes || {})[n]; return !!(v && (v.hid || v.v)); }
+function abeAllVoted(ev) { var pl = eventPlayers(ev); return pl.length > 0 && pl.every(function (n) { return abeVoted(ev, n); }); }
+function abeAnyVote(ev) { return eventPlayers(ev).some(function (n) { return abeVoted(ev, n); }); }
+// votazioni aperte: da sole quando tutti hanno inserito la loro cosa, oppure aperte prima da un amministratore
+function abeOpen(ev) {
+  if (!abeOn(ev)) return false;
+  if (ev.abe.rev) return true;
+  var n = abeItems(ev).length; if (n < 2) return false;
+  return !!ev.abe.open || (!ev.abe.edit && n === eventPlayers(ev).length);
+}
+function abeValid(x) { return typeof x === "number" && x >= 0 && x <= ABE_MAX && Math.abs(x * 4 - Math.round(x * 4)) < 1e-9; }
+function abeReady(ev) { return abeRevealed(ev) && !Object.keys(ev.abeVotes || {}).some(function (n) { return ev.abeVotes[n] && ev.abeVotes[n].hid; }); }   // svelata e voti arrivati
+function abeResult(ev) {
+  if (!abeReady(ev)) return null;
+  var res = abeItems(ev).map(function (it) {
+    var c = {}, tot = 0, nv = 0; ABE_CRIT.forEach(function (k) { c[k[0]] = 0; });
+    Object.keys(ev.abeVotes || {}).forEach(function (vn) {
+      var vv = ev.abeVotes[vn]; if (!vv || !vv.v || vn === it.who) return;
+      var s = vv.v[it.who]; if (!s) return; nv++;
+      ABE_CRIT.forEach(function (k) { var x = Number(s[k[0]]) || 0; c[k[0]] = r2(c[k[0]] + x); tot = r2(tot + x); });
+    });
+    return { who: it.who, item: it, tot: tot, c: c, n: nv };
+  });
+  res.sort(function (a, b) { return b.tot - a.tot || a.who.localeCompare(b.who, "it"); });
+  res.forEach(function (r, i) { var p = res[i - 1]; r.pos = p && p.tot === r.tot ? p.pos : i + 1; r.pts = ABE_PTS[r.pos - 1] || 0; });
+  return res;
+}
+function abeSave(silent) { if (silent) nmSave(); else saveEvents(); }
+function abeNum(x) { return nf(x); }
+function abeOpts() { var o = []; for (var i = 0; i <= ABE_MAX * 4; i++) o.push(i / 4); return o; }
+// foto della cosa portata: miniatura nel record, foto intera su Drive come le catture
+function findAbe(id) {
+  for (var a = 0; a < events.length; a++) {
+    var it = events[a].abeItems || {};
+    for (var n in it) if (it[n] && it[n].id === id) return { c: it[n], ev: events[a] };
+  }
+  return null;
+}
+function abeBox(ev) {
+  var me = authGet(), my = me && me.who, adm = isAdmin(), pl = eventPlayers(ev), inEv = pl.indexOf(my) >= 0;
+  var box = el("div", "card abe"); box.style.marginBottom = "14px";
+  box.appendChild(el("div", "t", "👨‍🍳 Alessandro Borghese Edition"));
+  function redraw() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  var items = abeItems(ev), open = abeOpen(ev), rev = abeRevealed(ev);
+  // ---- svelata: classifica
+  if (rev) {
+    var res = abeResult(ev);
+    if (!res) { box.appendChild(el("p", "note", "Verdetto svelato: i voti stanno arrivando dal foglio…")); return box; }
+    box.appendChild(el("p", "note", "Il verdetto è servito. Somma di tutti i voti ricevuti; chi ha dato quale voto resta un segreto di cucina."));
+    res.forEach(function (r) {
+      var row = el("div", "abres");
+      var hd = el("div", "abhd");
+      hd.appendChild(el("b", "", (r.pos <= 3 ? ["🥇", "🥈", "🥉"][r.pos - 1] + " " : r.pos + ". ") + r.who));
+      hd.appendChild(el("span", "abpts", nf(r.tot) + (r.pts ? " · +" + r.pts + " pt" : "")));
+      row.appendChild(hd);
+      var it = el("div", "abit"); abeThumb(it, r.item); it.appendChild(el("span", "", r.item.name)); row.appendChild(it);
+      row.appendChild(el("div", "rsub", ABE_CRIT.map(function (k) { return k[1] + " " + nf(r.c[k[0]]); }).join(" · ")));
+      box.appendChild(row);
+    });
+    return box;
+  }
+  // ---- stato dei partecipanti
+  var stx = el("div", "abst");
+  pl.forEach(function (n) {
+    var it = (ev.abeItems || {})[n], ln = el("div", "abit");
+    ln.appendChild(el("span", "abck", open ? (abeVoted(ev, n) ? "✅" : "⏳") : (it && it.name ? "✅" : "⏳")));
+    if (it && it.name) abeThumb(ln, it);
+    ln.appendChild(el("span", "", n + (it && it.name ? ": " + it.name : open ? " · niente in tavola" : " · deve ancora dire cosa porta")));
+    stx.appendChild(ln);
+  });
+  if (!open) {
+    box.appendChild(el("p", "note", "Ognuno porta qualcosa da mangiare o da bere e lo segna qui. Le votazioni si aprono quando l’hanno segnato tutti."));
+    box.appendChild(stx);
+    var who = my;
+    if (adm) {                                                               // un amministratore può segnarlo per tutti
+      var wl = el("label", "f", "Per chi"); wl.htmlFor = "abwho";
+      var ws = el("select"); ws.id = "abwho";
+      pl.forEach(function (n) { var o = el("option", "", n); o.value = n; if (n === ABE.who || (!ABE.who && n === my)) o.selected = true; ws.appendChild(o); });
+      who = ws.value || pl[0]; ABE.who = who;
+      ws.onchange = function () { ABE.who = ws.value; ABE.ph = null; redraw(); };
+      if (pl.length) { box.appendChild(wl); box.appendChild(ws); }
+    }
+    if (who && pl.indexOf(who) >= 0) box.appendChild(abeItemForm(ev, who, redraw));
+    if (adm && items.length >= 2) {
+      var ob = el("button", "btn small", "Apri le votazioni adesso"); ob.type = "button"; ob.style.marginTop = "10px";
+      ob.onclick = function () {
+        if (!confirm("Aprire le votazioni con " + items.length + " cose in tavola? Chi non ha segnato niente resta fuori dal podio, ma vota.")) return;
+        ev.abe.open = 1; delete ev.abe.edit; abeSave(true); redraw();
+      };
+      box.appendChild(ob);
+    }
+    return box;
+  }
+  // ---- votazioni aperte
+  var nv = pl.filter(function (n) { return abeVoted(ev, n); }).length;
+  box.appendChild(el("p", "note", "Votazioni aperte: " + nv + "/" + pl.length + " hanno votato. I voti restano segreti finché un amministratore non svela il verdetto."));
+  box.appendChild(stx);
+  if (inEv) box.appendChild(abeVoteForm(ev, my, redraw));
+  if (adm) {
+    var all = abeAllVoted(ev);
+    var sv = el("button", "btn", "Svela il verdetto"); sv.type = "button"; sv.style.marginTop = "12px"; sv.disabled = !all;
+    sv.onclick = function () {
+      if (!abeAllVoted(ev)) return;
+      if (!confirm("Svelare il verdetto della Alessandro Borghese Edition? Dopo non si può più votare.")) return;
+      ev.abe.rev = Date.now(); abeSave(true); redraw();
+      try { if (typeof syncNow === "function") syncNow(); } catch (e) {}
+    };
+    box.appendChild(sv);
+    if (!all) box.appendChild(el("p", "note", "Si può svelare quando hanno votato tutti. Mancano: " + pl.filter(function (n) { return !abeVoted(ev, n); }).join(", ") + "."));
+    if (!abeAnyVote(ev)) {
+      var rb = el("button", "link", "Riapri l’inserimento delle cose"); rb.type = "button";
+      rb.onclick = function () { ev.abe.edit = 1; delete ev.abe.open; abeSave(true); redraw(); };
+      box.appendChild(rb);
+    }
+  }
+  return box;
+}
+var ABE = { who: null, ph: null, votes: null, ev: null };
+function abeThumb(parent, it) {
+  if (!it || !it.photo || !it.photo.th) return;
+  var im = el("img", "abth"); im.src = it.photo.th; im.alt = it.name;
+  im.onclick = function () { photoView({ id: it.id, photo: it.photo, fish: it.name, who: it.who }); };
+  parent.appendChild(im);
+}
+function abeItemForm(ev, who, redraw) {
+  var me = authGet(), cur = (ev.abeItems || {})[who] || null, w = el("div"); w.style.marginTop = "10px";
+  var lb = el("label", "f", who === (me && me.who) ? "Cosa porti?" : "Cosa porta " + who + "?"); lb.htmlFor = "abname";
+  var inp = el("input"); inp.type = "text"; inp.id = "abname"; inp.maxLength = ABE_NAME_MAX; inp.placeholder = "Es. Salame di Cavergno, Merlot del Mendrisiotto…"; inp.value = cur ? cur.name : "";
+  var ph = ABE.ph || null, prev = el("div", "note");
+  function drawPh() {
+    prev.innerHTML = "";
+    var th = ph ? ph.th : cur && cur.photo && cur.photo.th;
+    if (th) { var im = el("img", "abth"); im.src = th; im.alt = "Foto"; prev.appendChild(im); prev.appendChild(document.createTextNode(ph ? " Foto nuova pronta." : " Foto salvata.")); }
+  }
+  var bar = el("div", "bar"); bar.style.marginTop = "6px";
+  [["📷 Scatta foto", true], ["🖼️ Libreria", false]].forEach(function (x) {
+    var b = el("button", "btn small", x[0]); b.type = "button";
+    b.onclick = function () {
+      pickImage(function (f) {
+        msg.className = "note"; msg.textContent = "Preparo la foto…";
+        photoProcess(f).then(function (p) { ph = p; ABE.ph = p; msg.textContent = ""; drawPh(); })
+          .catch(function () { msg.className = "err"; msg.textContent = "Questa immagine non si apre. Provane un’altra."; });
+      }, x[1]);
+    };
+    bar.appendChild(b);
+  });
+  var sb = el("button", "btn", cur ? "Aggiorna" : "Segna"); sb.type = "button"; sb.style.marginTop = "8px";
+  var msg = el("div", "note"); msg.setAttribute("role", "status");
+  sb.onclick = function () {
+    var name = String(inp.value || "").trim().slice(0, ABE_NAME_MAX);
+    if (!name) { msg.className = "err"; msg.textContent = "Scrivi cosa porta: anche “pane e acqua” è una risposta (non vincente)."; return; }
+    if (abeOpen(ev)) { msg.className = "err"; msg.textContent = "Le votazioni sono già aperte: l’elenco è chiuso."; return; }
+    if (!ev.abeItems) ev.abeItems = {};
+    var it = { id: (cur && cur.id) || Date.now().toString(36) + Math.random().toString(36).slice(2, 6), who: who, name: name, t: Date.now() };
+    if (ph) it.photo = { th: ph.th, id: "" }; else if (cur && cur.photo) it.photo = cur.photo;
+    ev.abeItems[who] = it; saveEvents();
+    if (ph) { var fn = ["borghese", ev.name, who, it.id].join("_").replace(/[^\w.\-]+/g, "_") + ".jpg"; delete PH.err[it.id]; qPut({ id: it.id, data: ph.full, name: fn }).then(function () { return photoUploadPending(); }); }
+    ABE.ph = null; redraw();
+  };
+  w.appendChild(lb); w.appendChild(inp); w.appendChild(bar); w.appendChild(prev); w.appendChild(sb);
+  if (cur) {
+    var del = el("button", "link", "Togli"); del.type = "button"; del.style.marginLeft = "10px";
+    del.onclick = function () { if (!confirm("Togliere “" + cur.name + "”?")) return; delete ev.abeItems[who]; saveEvents(); redraw(); };
+    w.appendChild(del);
+  }
+  w.appendChild(msg); drawPh();
+  return w;
+}
+function abeVoteForm(ev, my, redraw) {
+  var w = el("div", "abvote"); w.style.marginTop = "12px";
+  var mine = (ev.abeVotes || {})[my], sent = mine && mine.v ? mine.v : null;
+  var list = abeItems(ev).filter(function (it) { return it.who !== my; });
+  if (ABE.ev !== ev.id) { ABE.ev = ev.id; ABE.votes = null; }
+  if (!ABE.votes) ABE.votes = JSON.parse(JSON.stringify(sent || {}));
+  var V = ABE.votes;
+  w.appendChild(el("div", "t", sent ? "✅ I tuoi voti (puoi cambiarli fino allo svelamento)" : "I tuoi voti"));
+  if (!list.length) { w.appendChild(el("p", "note", "Non c’è niente da votare (a parte la tua cosa, e quella non vale).")); return w; }
+  var send = el("button", "btn", sent ? "Aggiorna i voti" : "Invia i voti"); send.type = "button"; send.style.marginTop = "10px";
+  var msg = el("div", "note"); msg.setAttribute("role", "status");
+  function complete() { return list.every(function (it) { var s = V[it.who]; return s && ABE_CRIT.every(function (k) { return abeValid(s[k[0]]); }); }); }
+  function upd() { send.disabled = !complete(); msg.className = "note"; msg.textContent = complete() ? "" : "Per inviare servono tutti i voti: quattro per ogni cosa."; }
+  list.forEach(function (it) {
+    var c = el("div", "abvi");
+    var hd = el("div", "abit"); abeThumb(hd, it); hd.appendChild(el("b", "", it.name)); hd.appendChild(el("span", "abwho", " · " + it.who)); c.appendChild(hd);
+    ABE_CRIT.forEach(function (k) {
+      var r = el("div", "abrow"), id = "abv-" + it.id + "-" + k[0];
+      var l = el("label", "", k[1]); l.htmlFor = id;
+      var s = el("select"); s.id = id;
+      var o0 = el("option", "", "—"); o0.value = ""; s.appendChild(o0);
+      abeOpts().forEach(function (x) { var o = el("option", "", nf(x)); o.value = String(x); s.appendChild(o); });
+      var cv = V[it.who] && V[it.who][k[0]]; s.value = abeValid(cv) ? String(cv) : "";
+      s.onchange = function () { if (!V[it.who]) V[it.who] = {}; if (s.value === "") delete V[it.who][k[0]]; else V[it.who][k[0]] = Number(s.value); upd(); };
+      r.appendChild(l); r.appendChild(s); c.appendChild(r);
+    });
+    w.appendChild(c);
+  });
+  send.onclick = function () {
+    if (!complete()) { upd(); return; }
+    if (abeRevealed(ev)) { msg.className = "err"; msg.textContent = "Il verdetto è già stato svelato."; return; }
+    var out = {}; list.forEach(function (it) { out[it.who] = {}; ABE_CRIT.forEach(function (k) { out[it.who][k[0]] = V[it.who][k[0]]; }); });
+    if (!ev.abeVotes) ev.abeVotes = {};
+    ev.abeVotes[my] = { who: my, v: out, t: Date.now() }; ABE.votes = null; saveEvents();
+    redraw();
+  };
+  w.appendChild(send); w.appendChild(msg); upd();
+  return w;
+}
+// interruttore per gli amministratori (come la Messner Edition): spenta, cose e voti restano salvati ma non danno punti
+function abeSwitch(ev) {
+  var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "abesw";
+  da.appendChild(el("summary", "", "👨‍🍳 Alessandro Borghese Edition · " + (abeOn(ev) ? "attiva" : "spenta")));
+  da.appendChild(el("p", "note", "Una volta per evento: ognuno porta qualcosa da mangiare o da bere, tutti votano le cose degli altri, un amministratore svela il verdetto. Podio da 5, 3 e 1 punti nella classifica individuale. Spenta: cose e voti restano salvati ma non contano."));
+  da.appendChild(seg(["Spenta", "Attiva"], abeOn(ev) ? 1 : 0, function (i) {
+    var on = i === 1; if (on === abeOn(ev)) return;
+    if (!confirm((on ? "Accendere" : "Spegnere") + " la Alessandro Borghese Edition in «" + ev.name + "»?" + (!on && abeRevealed(ev) ? "\n\nI punti del podio escono dalla classifica (nessuna notifica di sorpasso)." : ""))) { var y0 = window.scrollY; render(); window.scrollTo(0, y0); var x0 = document.querySelector("details.abesw"); if (x0) x0.open = true; return; }
+    if (!ev.abe) ev.abe = {};
+    if (on) ev.abe.on = 1; else delete ev.abe.on;
+    if (!Object.keys(ev.abe).length) delete ev.abe;
+    nmSave();
+    var y = window.scrollY; render(); window.scrollTo(0, y); var x = document.querySelector("details.abesw"); if (x) x.open = true;
+  }));
+  return da;
+}
 // interruttore per gli amministratori nella pagina dell'evento. Spegnendola i passi restano salvati ma non contano
 // (riaccendendola tornano a contare). Il cambio di classifica non manda notifiche di sorpasso: \u00e8 una correzione.
-function borgSwitch(ev) {
-  var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "borgsw";
+function messSwitch(ev) {
+  var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "messsw";
   var mz = evMarsc(ev);
-  da.appendChild(el("summary", "", "\ud83d\udc63 Reinhold Messner Edition \u00b7 " + (mz ? "non disponibile" : ev.borghese ? "attiva" : "spenta")));
+  da.appendChild(el("summary", "", "\ud83d\udc63 Reinhold Messner Edition \u00b7 " + (mz ? "non disponibile" : ev.messner ? "attiva" : "spenta")));
   if (mz) {                                                                  // col marscione non si sceglie (e, se era accesa, non conta)
-    da.appendChild(el("p", "note", "Non disponibile con il marscione tra i pesci dell\u2019evento." + (ev.borghese ? " Era accesa: finch\u00e9 c\u2019\u00e8 il marscione non conta, e i passi gi\u00e0 inseriti restano salvati." : "")));
+    da.appendChild(el("p", "note", "Non disponibile con il marscione tra i pesci dell\u2019evento." + (ev.messner ? " Era accesa: finch\u00e9 c\u2019\u00e8 il marscione non conta, e i passi gi\u00e0 inseriti restano salvati." : "")));
     return da;
   }
   da.appendChild(el("p", "note", "Accesa: ogni giorno i partecipanti inseriscono i passi e il podio prende 3, 2 e 1 punti. Spenta: niente campi e niente punti dei passi. I passi gi\u00e0 inseriti restano salvati e tornano a contare se la riaccendi."));
-  da.appendChild(seg(["Spenta", "Attiva"], ev.borghese ? 1 : 0, function (i) {
+  da.appendChild(seg(["Spenta", "Attiva"], ev.messner ? 1 : 0, function (i) {
     var on = i === 1;
-    if (on === !!ev.borghese) return;
+    if (on === !!ev.messner) return;
     var hasSteps = Object.keys(ev.steps || {}).some(function (d) { return Object.keys(ev.steps[d] || {}).length; });
     var q = on ? "Accendere la Reinhold Messner Edition in \u00ab" + ev.name + "\u00bb?" + (hasSteps ? "\n\nI passi gi\u00e0 inseriti torneranno a contare in classifica." : "")
                : "Spegnere la Reinhold Messner Edition in \u00ab" + ev.name + "\u00bb?" + (hasSteps ? "\n\nI punti dei passi escono dalla classifica (i passi restano salvati). Nessuna notifica di sorpasso." : "");
-    if (!confirm(q)) { var y0 = window.scrollY; render(); window.scrollTo(0, y0); var x0 = document.querySelector("details.borgsw"); if (x0) x0.open = true; return; }
-    if (on) ev.borghese = true; else delete ev.borghese;
+    if (!confirm(q)) { var y0 = window.scrollY; render(); window.scrollTo(0, y0); var x0 = document.querySelector("details.messsw"); if (x0) x0.open = true; return; }
+    if (on) ev.messner = true; else delete ev.messner;
     nmSave();                                                                // senza rankCheck: nessuna notifica di sorpasso
-    var y = window.scrollY; render(); window.scrollTo(0, y); var x = document.querySelector("details.borgsw"); if (x) x.open = true;
+    var y = window.scrollY; render(); window.scrollTo(0, y); var x = document.querySelector("details.messsw"); if (x) x.open = true;
   }));
   return da;
 }
@@ -4516,7 +4876,7 @@ function walkBox(ev, d) {
 function standings(ev) {
   var t = today(), map = {}, order = [], days = 0, noPair = eventPlayers(ev).length <= 3;
   function row(n) {
-    if (!map[n]) { map[n] = { name: n, single: 0, pair: 0, walk: 0, total: 0, n: 0 }; order.push(map[n]); }
+    if (!map[n]) { map[n] = { name: n, single: 0, pair: 0, walk: 0, chef: 0, total: 0, n: 0 }; order.push(map[n]); }
     return map[n];
   }
   eventPlayers(ev).forEach(function (n) { row(n); });
@@ -4546,7 +4906,9 @@ function standings(ev) {
       (gl || [res.l]).forEach(function (n) { var r = row(n); r.pair = r2(r.pair - res.L * fl); });
     });
   });
-  order.forEach(function (r) { r.total = r2(r.single + r.pair + r.walk); });
+  var abr = typeof abeResult === "function" ? abeResult(ev) : null;       // Alessandro Borghese Edition: solo individuale
+  if (abr) abr.forEach(function (z) { if (z.pts) row(z.who).chef = z.pts; });
+  order.forEach(function (r) { r.total = r2(r.single + r.pair + r.walk + (r.chef || 0)); });
   order.sort(function (a, b) { return b.total - a.total || b.single - a.single || a.name.localeCompare(b.name, "it"); });
   order.forEach(function (r, i) {
     var p = order[i - 1];
@@ -4601,7 +4963,7 @@ function duelStart(ev, d, cur, me, b) {
   saveEvents();
   if (syncCfg()) {                                                    // avviso a tutti i partecipanti
     var to = eventPlayers(ev).filter(function (n) { return n !== me; }), q = lsGet(K_NQ) || [];
-    q.push({ id: "duel:" + du.id, t: Date.now(), ev: ev.id, who: me, to: to, title: "\u2694\ufe0f Guadino di sfida!",
+    q.push({ id: "duel:" + du.id, t: Date.now(), ev: ev.id, who: me, to: to, url: vaiUrl("duel", ev.id, du.id), title: "\u2694\ufe0f Guadino di sfida!",
       body: me + " ha sfidato " + b + ": " + DUEL_MIN + " minuti di duello. Chi fa pi\u00f9 punti si prende i pesci dell\u2019altro; a pari punti vince " + b + ". Chi resta a zero pesci perde anche i punti dell\u2019avversario (e " + me + ", se resta a secco, altri " + DUEL_ZERO_PEN + ").", url: "./" });
     lsSet(K_NQ, q); notifFlush();
   }
@@ -4800,7 +5162,7 @@ function duelTickStart() {
   }, 1000);
 }
 function duelCard(ev, d, du) {
-  var res = duelResult(ev, du), box = el("div", "duel");
+  var res = duelResult(ev, du), box = el("div", "duel"); box.dataset.duel = du.id;
   if (!res) return box;
   box.appendChild(el("div", "wt", "\u2694\ufe0f Guadino di sfida: " + du.a + " sfida " + du.b));
   if (!res.over) {
@@ -4853,7 +5215,7 @@ function msgBox(ev) {
     if (!cfg) { err.textContent = "Per mandare notifiche serve la sincronizzazione attiva (riquadro Sincronizzazione nella Home)."; return; }
     if (!confirm("Mandare la notifica a " + to.length + (to.length === 1 ? " partecipante?" : " partecipanti?"))) return;
     var q = lsGet(K_NQ) || [], id = "msg:" + ev.id + ":" + Date.now().toString(36);
-    q.push({ id: id, t: Date.now(), ev: ev.id, who: me, to: to.slice(), title: t, body: body, url: "./" });
+    q.push({ id: id, t: Date.now(), ev: ev.id, who: me, to: to.slice(), title: t, body: body, url: vaiUrl("ev", ev.id) });
     lsSet(K_NQ, q);
     ti.value = ""; tb.value = ""; cnt.textContent = "0/" + MSG_BODY_MAX;
     st.textContent = "Messaggio in partenza\u2026";
@@ -5986,7 +6348,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.49.18";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.55.20";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6022,8 +6384,9 @@ function rulesData() {
       "A mosca: i punti della taglia, pieni.",
       "Pesca retrograda: \u2212" + n(PENM) + " punti rispetto alla mosca.",
       "A secca: +" + n(BONUS_SECCA) + " punti rispetto alla mosca, solo per i pesci con la casella \u201ca secca\u201d (i temoli, per cominciare). Chi va a secca ha pi\u00f9 stile e pi\u00f9 punti.",
-      "Pesci speciali (" + spec.join(", ") + "): si pesano in kg, e conta come sono stati presi. \u201cMangiato\u201d: ha abboccato, cio\u00e8 ha preso l\u2019esca in bocca \u2192 punti pieni. \u201cArpionato\u201d: \u00e8 rimasto agganciato fuori dalla bocca (sul corpo, su una pinna\u2026) \u2192 \u2212" + n(PENM) + ".",
+      "Pesci speciali (" + spec.join(", ") + "): si pesano in kg, e conta come sono stati presi. \u201cMangiato\u201d: ha abboccato, cio\u00e8 ha preso l\u2019esca in bocca \u2192 punti pieni. \u201cArpionato\u201d: \u00e8 rimasto agganciato fuori dalla bocca (sul corpo, su una pinna\u2026) \u2192 \u2212" + n(PENM) + ". Poi conta dove: \u201cbatimetrie importanti\u201d \u2192 nessun malus, \u201csottoriva\u201d \u2192 \u2212" + n(PENM) + ", \u201ca vista\u201d \u2192 \u2212" + n(PEN_VISTA) + " (e altri \u2212" + n(PEN_LATE) + " in automatico se la cattura \u00e8 segnata nell\u2019ultima mezz\u2019ora dell\u2019evento, cio\u00e8 dalla mezz\u2019ora prima della fine pesca dell\u2019ultimo giorno in poi; a turno chiuso lo decide l\u2019amministratore che la segna). I malus si sommano, ma una cattura non scende mai sotto 0 punti.",
       "Il punteggio si fissa al momento della cattura: se poi si cambiano le taglie, le catture gi\u00e0 registrate non cambiano.",
+      "Quando si chiude il turno: l\u2019ultimo turno di ogni giornata si chiude " + TURN_GRACE + " minuti dopo la fine della pesca negli eventi di un giorno, a mezzanotte negli eventi di pi\u00f9 giorni (o senza orario). Dopo, catture, panini e biscotti li aggiungono o tolgono solo gli amministratori; le foto delle catture e la penitenza svolta si possono ancora segnare.",
       "\ud83e\udd6a Panini: negli eventi col marscione, accanto a \u201c+ Aggiungi pesce\u201d c\u2019\u00e8 \u201cPanino\u201d. Si sceglie il ripieno (" + PAN_FILL.map(function (x) { return x[1].toLowerCase(); }).join(", ") + "), poi con o senza peperoni e con o senza cipolle. I panini non danno punti: contano solo per la gloria (e per la digestione). Li segna chi pu\u00f2 segnare le catture e finiscono nel Libro dell\u2019evento."
     ]],
     ["\ud83c\udfc6 Classifica dell\u2019evento", [
@@ -6066,6 +6429,13 @@ function rulesData() {
       "Chi ha camminato di pi\u00f9 prende " + WALK_PTS[0] + " punti, il secondo " + WALK_PTS[1] + ", il terzo " + WALK_PTS[2] + ". A pari passi, stessi punti. Contano solo nella classifica individuale.",
       "Il voto dei passi pu\u00f2 confermare o ribaltare la classifica: il resto lo decide il fegato."
     ]],
+    ["\ud83d\udc68\u200d\ud83c\udf73 Alessandro Borghese Edition", [
+      "Casella dell\u2019evento (gli amministratori possono accenderla o spegnerla anche dopo). Una volta per evento: ognuno porta qualcosa da mangiare o da bere e lo segna nell\u2019app, con una foto se vuole.",
+      "Le votazioni si aprono quando tutti hanno segnato la loro cosa (un amministratore pu\u00f2 aprirle prima: chi non ha segnato niente resta fuori dal podio, ma vota). Da quel momento l\u2019elenco \u00e8 chiuso.",
+      "Ognuno vota le cose degli altri, non la propria: da 0 a " + ABE_MAX + ", a passi di 0,25, su quattro caratteristiche: " + ABE_CRIT.map(function (k) { return k[1].toLowerCase(); }).join(", ") + ". Si invia solo quando sono compilati tutti i voti; fino allo svelamento si possono cambiare.",
+      "I voti sono segreti: non arrivano sui telefoni degli altri, nemmeno su quelli degli amministratori, finch\u00e9 un amministratore non svela il verdetto. Si pu\u00f2 svelare solo quando hanno votato tutti.",
+      "Si sommano tutti i voti ricevuti. Il primo prende " + ABE_PTS[0] + " punti, il secondo " + ABE_PTS[1] + ", il terzo " + ABE_PTS[2] + "; a pari punteggio stesso posto e stessi punti. Contano solo nella classifica individuale. Dopo lo svelamento si vedono i totali, non chi ha dato quale voto."
+    ]],
     ["\ud83d\udca9 Wall of shame", [
       "L\u2019albo d\u2019oro di tutti i tempi, nella Home. Contano solo gli eventi conclusi.",
       "Per ogni evento: vincitore " + SHAME_PTS[0] + " punti, secondo " + SHAME_PTS[1] + ", terzo " + SHAME_PTS[2] + " (chi ha 0 punti non prende nulla).",
@@ -6103,6 +6473,7 @@ function rulesData() {
       "Un sorpasso in classifica si vede anche nell\u2019app: chi viene superato e chi supera vedono le due righe scambiarsi di posto e il pesce del sorpasso che d\u00e0 una scodata in faccia al superato (una volta sola).",
       "Cambio coppie (\u201cTutti con tutti\u201d), vigilia dell\u2019evento alle 20:00, biscotti della fortuna e avvisi delle penitenze: le manda lo script, anche con l\u2019app chiusa.",
       "Messaggi scritti a mano: gli amministratori possono mandarli ai partecipanti di un evento.",
+      "Toccando una notifica si arriva dritti al punto: cattura \u2192 il riquadro di chi ha pescato; sorpasso \u2192 la classifica dell\u2019evento; Guadino di sfida \u2192 il riquadro del duello; cambio coppie \u2192 la giornata di oggi; vigilia e messaggi \u2192 l\u2019evento; biscotto \u2192 l\u2019evento, con il biscotto da aprire; chat \u2192 la chat.",
       "Le notifiche arrivano solo sui telefoni in cui sono state attivate (riquadro Notifiche nella Home).",
       "Tutte le notifiche di un evento (e tutti i biscotti) restano scritte nel Libro dell\u2019evento.",
       "Se l\u2019app \u00e8 aperta quando arriva una notifica, suona la frizione di un mulinello che sfriziona (si spegne nel riquadro Notifiche push). Con l\u2019app chiusa suona il telefono come per tutte le notifiche."
@@ -6124,6 +6495,7 @@ function rulesData() {
       "Ognuno pu\u00f2 eliminare i propri messaggi; gli amministratori anche quelli degli altri. Un messaggio eliminato sparisce per tutti. I messaggi della chat non finiscono nel Libro dell\u2019evento e non danno punti."
     ]],
     ["\ud83d\udd11 Chi pu\u00f2 fare cosa", [
+      "Nome e soprannome: il nome dell\u2019account (quello dell\u2019accesso) tiene insieme catture, coppie e punti e non si cambia. Ognuno pu\u00f2 scegliersi un soprannome (al massimo " + NICK_MAX + " caratteri, diverso da nomi e soprannomi degli altri) dal proprio profilo; anche gli amministratori possono cambiarlo. Il soprannome si vede al posto del nome in tutta l\u2019app e nelle notifiche; i messaggi scritti in chat restano come sono.",
       "Amministratori: eventi, pesci, coppie, profili e scheda tecnica, premi del giorno, apertura della cerimonia di chiusura, convalida e aggiunta delle missioni, biscotti a mano, svelamento dei passi, messaggi ai partecipanti, consigli da cancellare e nomi da togliere dai consigli, messaggi della chat da eliminare (anche quelli degli altri).",
       "Tutti: le proprie catture e quelle del proprio gruppo, i propri passi, la risposta ai propri biscotti, la conferma delle penitenze del compagno, il proprio Guadino di sfida, le proprie missioni, i consigli (firmati con il proprio nome; quelli vecchi senza nome si possono rivendicare con \u00ab\u00c8 mia!\u00bb), i messaggi nella chat generale e in quella di ogni evento (e l\u2019eliminazione dei propri).",
       "Gli amministratori possono anche annullare un duello."
@@ -6217,7 +6589,7 @@ function renderRank(app) {
     var rn = el("div", "rname", medal(r) + r.name);
     if (r.last) rn.appendChild(el("span", "wob", " \ud83d\udca9"));
     tx.appendChild(rn);
-    tx.appendChild(el("div", "rsub", "Singolo " + nf(r.single) + (st.noPair ? "" : " \u00b7 Squadra " + nf(r.pair)) + (r.walk ? " \u00b7 \ud83d\udc63 Passi " + nf(r.walk) : "") + (r.duel ? " \u00b7 \u2694\ufe0f Duelli " + sgn(r.duel) : "") + " \u00b7 " + r.n + (r.n === 1 ? " cattura" : " catture")));
+    tx.appendChild(el("div", "rsub", "Singolo " + nf(r.single) + (st.noPair ? "" : " \u00b7 Squadra " + nf(r.pair)) + (r.walk ? " \u00b7 \ud83d\udc63 Passi " + nf(r.walk) : "") + (r.chef ? " \u00b7 \ud83d\udc68\u200d\ud83c\udf73 Borghese " + nf(r.chef) : "") + (r.duel ? " \u00b7 \u2694\ufe0f Duelli " + sgn(r.duel) : "") + " \u00b7 " + r.n + (r.n === 1 ? " cattura" : " catture")));
     c.appendChild(tx);
     var tot = el("div", "rtot", nf(r.total)); tot.appendChild(el("small", "", " pt"));
     c.appendChild(tot);
@@ -6251,10 +6623,23 @@ function tierLabel(f, i) {
 }
 var PEN = 5;
 var PENM = 0.5;   // penalità tecnica: retrograda / arpionato
+var PEN_VISTA = 1;  // pesci speciali preso "a vista": malus maggiore di sottoriva (deciso il 10.12.2026)
+var PEN_LATE = 0.5, LATE_MIN = 30;   // "a vista" nell'ultima mezz'ora dell'evento: altro \u22120,5 in automatico (deciso il 10.12.2026)
+// fine dell'evento = fine pesca dell'ultimo giorno (se ha un orario); senza orario niente malus
+function evEndAt(ev) {
+  var h = ev && ev.hours && ev.hours[ev.end]; if (!hoursOk(h)) return null;
+  var p = ev.end.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).getTime() + hm(h.to) * 60000;
+}
+// malus dell'ultima mezz'ora per una cattura "a vista" segnata adesso nel giorno d: "si" (automatico), "no", "ask" (admin a turno chiuso)
+function lateMode(ev, d) {
+  var end = evEndAt(ev); if (end === null || d !== ev.end) return "no";
+  if (dayClosed(ev, d)) return isAdmin() ? "ask" : "no";
+  return Date.now() >= end - LATE_MIN * 60000 ? "si" : "no";   // dalla mezz'ora prima della fine, anche dopo la fine finch\u00e9 il turno \u00e8 aperto
+}
 var BONUS_SECCA = 0.5;   // bonus tecnica: cattura a secca (pesci con la casella «a secca», es. i temoli)
 // «a secca» attiva: casella della scheda pesce; se non è mai stata toccata vale per i pesci con «temolo» nel nome
 function fishDry(f) { return !!f && !f.special && (f.dry === undefined ? /temol/.test(fishKey(f.name)) : !!f.dry); }
-var DEPTH_LBL = { sottoriva: "sottoriva", profondo: "batimetrie importanti" };
+var DEPTH_LBL = { sottoriva: "sottoriva", profondo: "batimetrie importanti", vista: "a vista" };
 var METHOD_LBL = { mosca: "a mosca", secca: "a secca", retrograda: "retrograda", mangiato: "mangiato", arpionato: "arpionato" };
 function cks(ev, d) { return (ev.cookies && ev.cookies[d]) || []; }
 function cookiePts(c, d) {
@@ -6324,6 +6709,53 @@ function ckTry() {
   var a = CKP.a; CKP = null;
   if (a === "accept" || a === "refuse") ckRespond(f.ev, f.d, f.c, a === "accept" ? "accepted" : "refused");
   view = { screen: "event", id: f.ev.id };
+  VAI_SC = { s: "ck", x: f.c.id }; setTimeout(vaiScroll, 80);            // la riga del biscotto (l'animazione, se da aprire, parte sopra)
+}
+// ---------- tocco su una notifica: porta al punto giusto (3.51.19) ----------
+// Indirizzi: ./?vai=ev:<evento> | rank:<evento> | day:<evento>:<giorno> | pesc:<evento>:<giorno>:<nome> | duel:<evento>:<duello>,
+// pi\u00f9 i vecchi ./?ck=<chiave del biscotto>[&a=accept|refuse] e ./?chat=<evento|gen>. Un'app vecchia apre la Home.
+var VAI = null, VAI_SC = null, VAI_T = 0;
+function vaiUrl(kind, evId, x) { return "./?vai=" + encodeURIComponent(kind + ":" + evId + (x ? ":" + x : "")); }
+function vaiFromUrl(u) {                                                 // true se l'indirizzo portava da qualche parte
+  var q; try { q = new URL(u, location.href).searchParams; } catch (e) { return false; }
+  if (q.get("ck")) { CKP = { ck: q.get("ck"), a: q.get("a") || "" }; return true; }
+  if (q.get("chat")) { view = { screen: "chat", id: q.get("chat") }; return true; }
+  if (q.get("vai")) { var p = q.get("vai").split(":"); if (p.length < 2) return false; VAI = { s: p[0], ev: p[1], x: p.slice(2).join(":") }; return true; }
+  return false;
+}
+function vaiTry() {                                                      // in render(): se l'evento non c'\u00e8 ancora, si riprova dopo la sincronizzazione
+  if (!VAI || !authGet()) return;
+  var ev = events.find(function (e) { return e.id === VAI.ev; }); if (!ev) return;
+  var v = VAI; VAI = null;
+  view = { screen: v.s === "rank" ? "rank" : "event", id: ev.id };
+  if (v.s !== "rank" && v.s !== "ev") { VAI_SC = v; setTimeout(vaiScroll, 80); } else setTimeout(function () { window.scrollTo(0, 0); }, 0);
+}
+function vaiScroll() {
+  var v = VAI_SC; VAI_SC = null; if (!v) return;
+  var t = null, p = v.x.split(":");
+  if (v.s === "day") t = document.querySelector('.card.day[data-day="' + v.x + '"]');
+  else if (v.s === "pesc") {
+    var dc = document.querySelector('.card.day[data-day="' + p[0] + '"]'), who = p.slice(1).join(":");
+    t = dc && ([].slice.call(dc.querySelectorAll(".fisher")).filter(function (f) { return f.dataset.who === who; })[0] || dc);
+  }
+  else if (v.s === "duel") t = document.querySelector('.duel[data-duel="' + v.x + '"]');
+  else if (v.s === "ck") t = document.querySelector('[data-ck="' + v.x + '"]');
+  if (t) { try { t.scrollIntoView({ block: "start" }); } catch (e) { t.scrollIntoView(); } }
+}
+// rimedio per l'app ferma in sottofondo (iPhone): il service worker lascia l'indirizzo anche nella memoria del telefono
+var VAI_CACHE = "marshcount-vai";
+function vaiCheckCache(apply) {
+  try {
+    if (typeof caches === "undefined") return;
+    caches.open(VAI_CACHE).then(function (c) {
+      return c.match("./__vai").then(function (r) { return r ? r.json() : null; }).then(function (o) {
+        c.delete("./__vai");
+        if (!apply || !o || !o.url || !(o.t > VAI_T) || Date.now() - o.t > 120000) return;
+        VAI_T = o.t;
+        if (vaiFromUrl(o.url)) render();
+      });
+    }).catch(function () {});
+  } catch (e) {}
 }
 // countdown dell'ora della penitenza: un solo timer per tutte le righe; allo scadere ridisegna (\u22125, niente pi\u00f9 conferma)
 var CKT = { timer: null };
@@ -6772,12 +7204,13 @@ function dayPairs(ev, d, pairs) {
     (ev.cookies[d] = ev.cookies[d] || []).push(rec);
     saveEvents(); refresh();
   }
-  function cookieRow(c, scopeLbl, canEdit) {
-    if (c.auto) return ckAutoRow(ev, d, c, refresh);                    // biscotto arrivato da solo (notifica)
-    var cr = el("div", "cr");
+  function cookieRow(c, scopeLbl, canEdit, canDone) {
+    if (canDone === undefined) canDone = canEdit;
+    if (c.auto) { var ar = ckAutoRow(ev, d, c, refresh); ar.dataset.ck = c.id; return ar; }   // biscotto arrivato da solo (notifica)
+    var cr = el("div", "cr"); cr.dataset.ck = c.id;
     if (c.kind === "penance") {
       cr.appendChild(el("span", "", "\ud83e\udd60 Penitenza: " + c.text));
-      var lb = el("label"); var cb = el("input"); cb.type = "checkbox"; cb.checked = !!c.done; cb.disabled = !canEdit;
+      var lb = el("label"); var cb = el("input"); cb.type = "checkbox"; cb.checked = !!c.done; cb.disabled = !canDone;
       cb.onchange = function () { c.done = cb.checked; saveEvents(); refresh(); };
       lb.appendChild(cb); lb.appendChild(document.createTextNode(c.done ? "Svolta" : "Non svolta (\u2212" + PEN + ")"));
       cr.appendChild(lb);
@@ -6804,9 +7237,15 @@ function dayPairs(ev, d, pairs) {
     });
     box.appendChild(dt);
   })(tt);
-  if (cur > 0) box.appendChild(el("div", "note", "Turno " + (cur + 1) + " (in corso)"));
+  var closed = dayClosed(ev, d);
+  if (closed) {
+    var ca = new Date(dayCloseAt(ev, d)), cat = pad(ca.getHours()) + ":" + pad(ca.getMinutes());
+    box.appendChild(el("div", "note turnclosed", (cur > 0 ? "Turno " + (cur + 1) + " \u00b7 concluso" : "Turno concluso") + " (" + (cat === "00:00" ? "a mezzanotte" : "alle " + cat) + "). " + (isAdmin() ? "Puoi ancora correggere perch\u00e9 sei amministratore." : "Le correzioni ora le fa un amministratore.")));
+  } else if (cur > 0) box.appendChild(el("div", "note", "Turno " + (cur + 1) + " (in corso)"));
   pairs.forEach(function (pair, k) {
-    var canEdit = isAdmin() || pair.indexOf(authGet().who) >= 0;   // i non amministratori toccano solo il proprio gruppo
+    var mine = pair.indexOf(authGet().who) >= 0;
+    var canEdit = isAdmin() || (mine && !closed);                      // i non amministratori toccano solo il proprio gruppo, e solo a turno aperto
+    var canPhoto = isAdmin() || mine;                                  // foto delle catture e penitenza svolta: anche a turno chiuso
     var pb = el("div", "pbox");
     var head = el("div", "phead");
     var tf = teamFactor(ev, d, pair, cur);
@@ -6815,7 +7254,7 @@ function dayPairs(ev, d, pairs) {
     pb.appendChild(head);
 
     pair.forEach(function (name) {
-      var fr = el("div", "fisher");
+      var fr = el("div", "fisher"); fr.dataset.who = name;
       var fh = el("div", "fh");
       fh.appendChild(avatar(name, "s")); fh.appendChild(el("span", "", name));
       fh.appendChild(el("span", "sc", ptsTxt(personPts(ev, d, name, cur))));
@@ -6830,7 +7269,7 @@ function dayPairs(ev, d, pairs) {
           cr.appendChild(cth);
           var pst = photoState(c), psp = el("span", "pst", pst.icon); psp.title = pst.text; cr.appendChild(psp);
         }
-        cr.appendChild(el("span", "", c.fish + " \u00b7 " + c.size + (c.method ? " \u00b7 " + METHOD_LBL[c.method] : "") + (c.depth ? " \u00b7 " + DEPTH_LBL[c.depth] : "") + " \u00b7 " + ptsTxt(c.points)));
+        cr.appendChild(el("span", "", c.fish + " \u00b7 " + c.size + (c.method ? " \u00b7 " + METHOD_LBL[c.method] : "") + (c.depth ? " \u00b7 " + DEPTH_LBL[c.depth] : "") + (c.late ? " \u00b7 ultima mezz\u2019ora" : "") + " \u00b7 " + ptsTxt(c.points)));
         var x = el("button", "x2", "\u2715"); x.type = "button"; x.setAttribute("aria-label", "Rimuovi cattura");
         x.onclick = function () {
           if (!confirm("Rimuovere \u00ab" + c.fish + " \u00b7 " + c.size + "\u00bb di " + name + "?")) return;
@@ -6846,13 +7285,14 @@ function dayPairs(ev, d, pairs) {
         cam.type = "button"; lib.type = "button"; cam.style.marginLeft = "auto"; lib.style.marginLeft = "0"; x.style.marginLeft = "0";
         cam.setAttribute("aria-label", "Scatta una foto"); lib.setAttribute("aria-label", "Scegli dalla libreria o dai file");
         cam.onclick = function () { addPhoto(true); }; lib.onclick = function () { addPhoto(false); };
-        if (canEdit) { cr.appendChild(cam); cr.appendChild(lib); cr.appendChild(x); }
+        if (canPhoto) { cr.appendChild(cam); cr.appendChild(lib); }
+        if (canEdit) cr.appendChild(x);
         fr.appendChild(cr);
       });
       // biscotti del pescatore: tutti quelli del giorno, anche dei turni prima del cambio coppie (quelli di coppia del turno in corso stanno nel riquadro della coppia)
       cks(ev, d).forEach(function (c) {
         if (c.who !== name || (c.scope === "pair" && (c.t || 0) === cur)) return;
-        var row = cookieRow(c, "", canEdit), tt = c.t || 0;
+        var row = cookieRow(c, "", canEdit, canPhoto), tt = c.t || 0;
         if (tt !== cur || c.scope === "pair") row.insertBefore(el("span", "note ckturn", (c.scope === "pair" ? "di coppia \u00b7 " : "") + "turno " + (tt + 1)), row.querySelector(".x2"));
         fr.appendChild(row);
       });
@@ -6893,33 +7333,49 @@ function dayPairs(ev, d, pairs) {
           panel.appendChild(b);
         });
       }
-      function commit(f, i, method, pts, depth, ph) {
+      function commit(f, i, method, pts, depth, ph, late) {
         if (!ev.catches) ev.catches = {};
         var rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), who: name, fishId: f.id, fish: f.name, size: tierLabel(f, i), method: method, points: pts, t: cur, at: Date.now() };   // at: ora della cattura (Guadino di sfida)
         if (depth) rec.depth = depth;
+        if (late) rec.late = true;                                       // "a vista" nell'ultima mezz'ora dell'evento
         if (ph) rec.photo = { th: ph.th, id: "" };
         (ev.catches[d] = ev.catches[d] || []).push(rec);
         splash(f.name); saveEvents(); refresh();
         if (ph) photoQueue(rec, ph, ev, d);
-        notifyCatch(rec, ev);
+        notifyCatch(rec, ev, d);
         congrats(name);
       }
       // la foto (se allegata con i pulsanti) viene salvata insieme alla cattura
-      function finish(f, i, method, pts, depth) {
+      function finish(f, i, method, pts, depth, late) {
         var ph = pendingPhoto; pendingPhoto = null;
-        commit(f, i, method, pts, depth, ph);
+        commit(f, i, method, pts, depth, ph, late);
+      }
+      // amministratore a turno chiuso: "a vista" nell'ultima mezz'ora lo decide lui
+      function stepLate(f, i, o, base) {
+        panel.innerHTML = "";
+        panel.appendChild(el("div", "note", f.name + " \u00b7 " + tierLabel(f, i) + " \u00b7 a vista: preso nell\u2019ultima mezz\u2019ora dell\u2019evento?"));
+        [["S\u00ec, nell\u2019ultima mezz\u2019ora", true, r2(Math.max(0, base - PEN_LATE))], ["No", false, base]].forEach(function (x) {
+          var b = el("button", "opt"); b.type = "button";
+          b.appendChild(el("span", "", x[0])); b.appendChild(el("span", "s", ptsTxt(x[2])));
+          b.onclick = function () { finish(f, i, o[1], x[2], "vista", x[1]); };
+          panel.appendChild(b);
+        });
+        var bk = el("button", "link", "\u2190 Cambia posto"); bk.type = "button"; bk.onclick = function () { stepDepth(f, i, o); };
+        panel.appendChild(bk);
       }
       function stepDepth(f, i, o) {
         panel.innerHTML = "";
         var t = f.tiers[i];
         panel.appendChild(el("div", "note", f.name + " \u00b7 " + tierLabel(f, i) + " \u00b7 " + o[0].toLowerCase() + ": dove l\u2019ha preso " + name + "?"));
         panel.appendChild(photoBarEl(function () { return pendingPhoto; }, function (v) { pendingPhoto = v; }));
-        [["Sottoriva", "sottoriva", -PENM], ["Batimetrie importanti", "profondo", 0]].sort(function (a, b) { return a[2] - b[2]; }).forEach(function (x) {
+        [["A vista", "vista", -PEN_VISTA], ["Sottoriva", "sottoriva", -PENM], ["Batimetrie importanti", "profondo", 0]].sort(function (a, b) { return a[2] - b[2]; }).forEach(function (x) {
           var pts = r2(Math.max(0, t.points + o[2] + x[2]));
+          var lm = x[1] === "vista" ? lateMode(ev, d) : "no", base = pts;
+          if (lm === "si") pts = r2(Math.max(0, t.points + o[2] + x[2] - PEN_LATE));
           var b = el("button", "opt"); b.type = "button";
-          b.appendChild(el("span", "", x[0]));
+          b.appendChild(el("span", "", x[0] + (lm === "si" ? " \u00b7 ultima mezz\u2019ora (\u2212" + nf(PEN_LATE) + ")" : "")));
           b.appendChild(el("span", "s", ptsTxt(pts)));
-          b.onclick = function () { finish(f, i, o[1], pts, x[1]); };
+          b.onclick = function () { if (lm === "ask") stepLate(f, i, o, base); else finish(f, i, o[1], pts, x[1], lm === "si"); };
           panel.appendChild(b);
         });
         var bk = el("button", "link", "\u2190 Cambia tecnica"); bk.type = "button"; bk.onclick = function () { stepMethod(f, i); };
@@ -7090,7 +7546,7 @@ function dayPairs(ev, d, pairs) {
     if (pc.length) {
       var pf = el("div", "fisher");
       pf.appendChild(el("div", "fh", "Biscotti di coppia"));
-      pc.forEach(function (c) { pf.appendChild(cookieRow(c, c.who ? "da " + c.who : "", canEdit)); });
+      pc.forEach(function (c) { pf.appendChild(cookieRow(c, c.who ? "da " + c.who : "", canEdit, canPhoto)); });
       pb.appendChild(pf);
     }
     box.appendChild(pb);
@@ -7233,17 +7689,31 @@ try {                                                                   // bisco
     ckq.delete("chat");
     history.replaceState(null, "", location.pathname + (ckq.toString() ? "?" + ckq.toString() : "") + location.hash);
   }
+  if (ckq.get("vai")) {                                                 // altre notifiche (3.51.19)
+    vaiFromUrl("./?vai=" + encodeURIComponent(ckq.get("vai")));
+    ckq.delete("vai");
+    history.replaceState(null, "", location.pathname + (ckq.toString() ? "?" + ckq.toString() : "") + location.hash);
+  }
+  var vaiStart = !!(CKP || VAI || view.screen === "chat");
+  vaiCheckCache(!vaiStart);                                              // aperta dalla Home: guarda se c'era una notifica toccata
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) vaiCheckCache(true); });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", function (e) {
     if (e.data && e.data.type === "ck" && e.data.ck) { CKP = { ck: e.data.ck, a: e.data.a || "" }; render(); }
     if (e.data && e.data.type === "chat" && e.data.ev && chatEv(e.data.ev)) go("chat", e.data.ev);   // app già aperta
     if (e.data && e.data.type === "reel") reelOnPush();                   // notifica arrivata con l'app aperta: mulinello
+    if (e.data && e.data.type === "vai" && e.data.url) {                   // notifica toccata con l'app gi\u00e0 aperta (3.51.19)
+      if (e.data.t && e.data.t <= VAI_T) return;
+      VAI_T = e.data.t || Date.now();
+      if (vaiFromUrl(e.data.url)) { if (view.screen === "chat" && !chatEv(view.id)) view = { screen: "home", id: null }; render(); }
+    }
   });
 } catch (e) {}
 try { RK.snap = rankSnapshot(); } catch (e) {}
 imgInit();                                                              // foto da IndexedDB (e trasloco dal localStorage)
 startSync();
 setTimeout(pushRefresh, 3000);
-setTimeout(function () { try { instNotice(); } catch (e) {} }, 0);       // avviso dopo la ricarica per un'altra copia aperta (dopo il primo disegno)
+setTimeout(function () { try { instNotice(); } catch (e) {} }, 0);
+try { nickStart(); } catch (e) {}                                         // soprannomi in tutto ci\u00f2 che si disegna       // avviso dopo la ricarica per un'altra copia aperta (dopo il primo disegno)
 render();
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", function () {
