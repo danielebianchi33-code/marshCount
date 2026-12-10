@@ -1987,6 +1987,7 @@ function quickCatchBox(ev) {
   function openFor(n) {
     pick.hidden = true;
     var a = ADDC[n]; if (!a) return;
+    var dz = a.fr && a.fr.closest && a.fr.closest("details"); if (dz) dz.open = true;   // turno concluso racchiuso
     a.open();
     var calm = false; try { calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
     try { a.fr.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); } catch (e) { a.fr.scrollIntoView(); }
@@ -6574,7 +6575,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.57.20";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.57.21";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6970,7 +6971,10 @@ function vaiScroll() {
   else if (v.s === "ck") t = document.querySelector('[data-ck="' + v.x + '"]');
   else if (v.s === "abe") t = document.querySelector(".card.abe");
   else if (v.s === "walk") t = document.querySelector('.card.day[data-day="' + v.x + '"] .walk') || document.querySelector('.card.day[data-day="' + v.x + '"]');
-  if (t) { try { t.scrollIntoView({ block: "start" }); } catch (e) { t.scrollIntoView(); } }
+  if (t) {
+    var dz = t.closest && t.closest("details"); if (dz) dz.open = true;    // dentro un turno concluso racchiuso
+    try { t.scrollIntoView({ block: "start" }); } catch (e) { t.scrollIntoView(); }
+  }
 }
 // rimedio per l'app ferma in sottofondo (iPhone): il service worker lascia l'indirizzo anche nella memoria del telefono
 var VAI_CACHE = "marshcount-vai";
@@ -7419,6 +7423,7 @@ function seg(opts, init, onPick) {
   });
   return w;
 }
+var LT_OPEN = {};                                                         // ultimi turni conclusi aperti a mano (fino alla chiusura dell'app)
 function dayPairs(ev, d, pairs) {
   var box = el("div", "pairs");
   var cur = turnsOf(ev, d).length - 1;
@@ -7470,7 +7475,12 @@ function dayPairs(ev, d, pairs) {
   var closed = dayClosed(ev, d);
   if (closed) {
     var ca = new Date(dayCloseAt(ev, d)), cat = pad(ca.getHours()) + ":" + pad(ca.getMinutes());
-    box.appendChild(el("div", "note turnclosed", (cur > 0 ? "Turno " + (cur + 1) + " \u00b7 concluso" : "Turno concluso") + " (" + (cat === "00:00" ? "a mezzanotte" : "alle " + cat) + "). " + (isAdmin() ? "Puoi ancora correggere perch\u00e9 sei amministratore." : "Le correzioni ora le fa un amministratore.")));
+    var lt = el("details", "lastturn"); lt.style.marginTop = "8px";          // ultimo turno concluso: racchiuso come gli altri (3.57.21)
+    var ltk = ev.id + ":" + d; lt.open = !!LT_OPEN[ltk];                     // resta aperto se lo si era aperto (es. un admin che corregge)
+    lt.addEventListener("toggle", function () { LT_OPEN[ltk] = lt.open; });
+    lt.appendChild(el("summary", "", (cur > 0 ? "Turno " + (cur + 1) : "Turno") + " \u00b7 concluso"));
+    box.appendChild(lt);
+    lt.appendChild(el("div", "note turnclosed", (cur > 0 ? "Turno " + (cur + 1) + " \u00b7 concluso" : "Turno concluso") + " (" + (cat === "00:00" ? "a mezzanotte" : "alle " + cat) + "). " + (isAdmin() ? "Puoi ancora correggere perch\u00e9 sei amministratore." : "Le correzioni ora le fa un amministratore.")));
   } else if (cur > 0) box.appendChild(el("div", "note", "Turno " + (cur + 1) + " (in corso)"));
   pairs.forEach(function (pair, k) {
     var mine = pair.indexOf(authGet().who) >= 0;
@@ -7779,7 +7789,7 @@ function dayPairs(ev, d, pairs) {
       pc.forEach(function (c) { pf.appendChild(cookieRow(c, c.who ? "da " + c.who : "", canEdit, canPhoto)); });
       pb.appendChild(pf);
     }
-    box.appendChild(pb);
+    (closed ? lt : box).appendChild(pb);
   });
   return box;
 }
