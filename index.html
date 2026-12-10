@@ -1012,7 +1012,55 @@ function namesOk() {
 }
 
 // ---------- navigazione ----------
-function go(screen, id) { if (screen === "home" && view.screen !== "home" && window.LEGG) LEGG_I = leggPick(); view = { screen: screen, id: id || null }; msgText = ""; SYNC.keepOpen = false; render(); window.scrollTo(0, 0); }
+function go(screen, id) {
+  var same = view.screen === screen && (view.id || null) === (id || null);
+  if (screen === "home" && view.screen !== "home" && window.LEGG) LEGG_I = leggPick(); view = { screen: screen, id: id || null }; msgText = ""; SYNC.keepOpen = false; render(); window.scrollTo(0, 0);
+  if (!same) { if (screen === "home") navHome(); else navPush(); }      // tasto indietro del telefono (3.58.21)
+}
+// ---------- TASTO INDIETRO DEL TELEFONO (3.58.21, deciso il 10.12.2026) ----------
+// Ogni cambio di schermata lascia un segno nella cronologia (history.pushState): il tasto indietro di Android (o lo scorrimento
+// dal bordo su iPhone) torna alla schermata precedente. Se \u00e8 aperto qualcosa (animazione, foto ingrandita, Libro, cerimonia,
+// ritaglio della foto, pannello "+ Aggiungi pesce"\u2026) prima lo chiude. In Home: esce dall'app, come le altre app.
+// Mai annullare dati gi\u00e0 salvati.
+var NAV = { ok: false, d: 0, skip: 0 };
+function navState() { return { mc: 1, d: NAV.d, v: { screen: view.screen, id: view.id || null } }; }
+function navPush() { if (!NAV.ok) return; NAV.d++; try { history.pushState(navState(), "", location.href); } catch (e) {} }
+function navHome() {                                                     // "\u2190 Home": si torna al primo gradino della cronologia
+  if (!NAV.ok || NAV.d <= 0) return;
+  NAV.skip++; var n = NAV.d; NAV.d = 0;
+  try { history.go(-n); } catch (e) { NAV.skip--; }
+}
+function navClose() {                                                    // chiude la cosa aperta pi\u00f9 in alto; true se ha chiuso qualcosa
+  var tops = [].slice.call(document.querySelectorAll('body > .duelanim, body > .viewer, body > .bksheet, body > .cer, body > [aria-label="Ritaglio del cerchio"]'));
+  var top = tops[tops.length - 1];
+  if (top) {
+    if (top.matches(".bksheet, .cer")) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    else if (top.getAttribute("aria-label") === "Ritaglio del cerchio") { var no = [].slice.call(top.querySelectorAll("button")).filter(function (b) { return b.textContent === "Annulla"; })[0]; if (no) no.click(); else top.remove(); }
+    else top.click();
+    if (top.parentNode) top.remove();
+    return true;
+  }
+  var open = [].slice.call(document.querySelectorAll("#app .panel, #app .qpick")).filter(function (p) { return !p.hidden; });
+  if (open.length) { open.forEach(function (p) { p.hidden = true; }); return true; }
+  return false;
+}
+function navPop(e) {
+  if (NAV.skip > 0) { NAV.skip--; var s0 = e.state; if (s0 && s0.mc) NAV.d = s0.d || 0; return; }   // ritorno voluto (navHome)
+  if (navClose()) { try { history.pushState(navState(), "", location.href); } catch (x) {} return; }   // prima si chiude, la pagina resta
+  var st = e.state && e.state.mc ? e.state : { d: 0, v: { screen: "home", id: null } };
+  NAV.d = st.d || 0;
+  if (st.v.screen === "home" && view.screen !== "home" && window.LEGG) LEGG_I = leggPick();
+  view = { screen: st.v.screen, id: st.v.id || null }; msgText = ""; SYNC.keepOpen = false; render(); window.scrollTo(0, 0);
+}
+function navInit() {
+  try {
+    if (!window.history || !history.pushState) return;
+    NAV.ok = true; NAV.d = 0;
+    history.replaceState({ mc: 1, d: 0, v: { screen: "home", id: null } }, "", location.href);
+    window.addEventListener("popstate", navPop);
+    if (view.screen !== "home") navPush();                               // aperta da una notifica: indietro porta alla Home
+  } catch (e) { NAV.ok = false; }
+}
 function render() {
   var app = $("app"); app.innerHTML = "";
   if (CKP) ckTry();                                                     // aperto da una notifica di un biscotto
@@ -6575,7 +6623,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.57.21";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.58.21";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6937,7 +6985,7 @@ function ckTry() {
   var f = ckFind(CKP.ck); if (!f) return;                               // non ancora arrivato: si riprova dopo la sincronizzazione
   var a = CKP.a; CKP = null;
   if (a === "accept" || a === "refuse") ckRespond(f.ev, f.d, f.c, a === "accept" ? "accepted" : "refused");
-  view = { screen: "event", id: f.ev.id };
+  if (view.screen !== "event" || view.id !== f.ev.id) { view = { screen: "event", id: f.ev.id }; navPush(); }
   VAI_SC = { s: "ck", x: f.c.id }; setTimeout(vaiScroll, 80);            // la riga del biscotto (l'animazione, se da aprire, parte sopra)
 }
 // ---------- tocco su una notifica: porta al punto giusto (3.51.19) ----------
@@ -6948,7 +6996,7 @@ function vaiUrl(kind, evId, x) { return "./?vai=" + encodeURIComponent(kind + ":
 function vaiFromUrl(u) {                                                 // true se l'indirizzo portava da qualche parte
   var q; try { q = new URL(u, location.href).searchParams; } catch (e) { return false; }
   if (q.get("ck")) { CKP = { ck: q.get("ck"), a: q.get("a") || "" }; return true; }
-  if (q.get("chat")) { view = { screen: "chat", id: q.get("chat") }; return true; }
+  if (q.get("chat")) { if (view.screen !== "chat" || view.id !== q.get("chat")) { view = { screen: "chat", id: q.get("chat") }; navPush(); } return true; }
   if (q.get("vai")) { var p = q.get("vai").split(":"); if (p.length < 2) return false; VAI = { s: p[0], ev: p[1], x: p.slice(2).join(":") }; return true; }
   return false;
 }
@@ -6956,7 +7004,8 @@ function vaiTry() {                                                      // in r
   if (!VAI || !authGet()) return;
   var ev = events.find(function (e) { return e.id === VAI.ev; }); if (!ev) return;
   var v = VAI; VAI = null;
-  view = { screen: v.s === "rank" ? "rank" : "event", id: ev.id };
+  var nv = { screen: v.s === "rank" ? "rank" : "event", id: ev.id };
+  if (view.screen !== nv.screen || view.id !== nv.id) { view = nv; navPush(); }
   if (v.s !== "rank" && v.s !== "ev") { VAI_SC = v; setTimeout(vaiScroll, 80); } else setTimeout(function () { window.scrollTo(0, 0); }, 0);
 }
 function vaiScroll() {
@@ -7953,6 +8002,7 @@ imgInit();                                                              // foto 
 startSync();
 setTimeout(pushRefresh, 3000);
 setTimeout(function () { try { instNotice(); } catch (e) {} }, 0);
+try { navInit(); } catch (e) {}                                          // tasto indietro del telefono
 try { nickStart(); } catch (e) {}                                         // soprannomi in tutto ci\u00f2 che si disegna       // avviso dopo la ricarica per un'altra copia aperta (dopo il primo disegno)
 render();
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
