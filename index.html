@@ -1039,6 +1039,7 @@ function render() {
   if (authGet()) capSeenCheck();                                        // cappotto di fine giornata: cade addosso a chi ha chiuso a zero (una volta)
   if (authGet()) trSeenCheck();                                         // premio del giorno o coppa nuova: salta in bacheca (una volta)
   if (authGet()) misSeenCheck();                                        // missione convalidata: il timbro e la skill che sale (una volta)
+  if (authGet()) abeSeenCheck();                                        // verdetto della Borghese: campana, podio e asse di affettati (una volta)
 }
 function pairsBlock(pairs) {
   var box = el("div", "pairs");
@@ -4788,6 +4789,116 @@ function abeVoteForm(ev, my, redraw) {
   w.appendChild(send); w.appendChild(msg); upd();
   return w;
 }
+// ---------- SVELAMENTO DELLA BORGHESE: la scena (3.56.20, approvata il 10.12.2026) ----------
+// Campana d'argento che si alza, podio 3°-2°-1° con le facce e i punti, un'asse di affettati misti che si posa sul
+// piatto del vincitore, l'ultimo in disparte col piatto vuoto e una frase per lui. Una volta sola per telefono e per evento;
+// verdetti di più di 2 giorni fa: niente scena. Con "Riduci movimento" solo la frase.
+var K_ABESEEN = "coppie.borghese.visti.v1";
+var ABE_SCHERNO = [
+  "Per {ultimo} niente stelle Michelin: al massimo una stella cadente.",
+  "Ultimo {ultimo}: lo chef ha chiuso il locale prima del dolce.",
+  "{ultimo}, la tua «{cosa}» resterà negli annali. Nella sezione «mai più».",
+  "{ultimo} ha portato «{cosa}». La giuria l'ha assaggiata per educazione.",
+  "Al grotto, a {ultimo} avrebbero servito l'acqua del rubinetto. E con ragione.",
+  "{ultimo}: confermi o ribalti? Ribalti. Dritto nel compost.",
+  "{ultimo} cucina come pesca: tanta attrezzatura, poco risultato."
+];
+function abeNames(list) { return list.length < 2 ? (list[0] || "") : list.slice(0, -1).join(", ") + " e " + list[list.length - 1]; }
+function abeSeenCheck() {
+  var me = authGet(); if (!me || document.querySelector(".duelanim")) return;
+  var seen = lsGet(K_ABESEEN), now = Date.now();
+  var list = events.filter(function (e) { return abeReady(e) && eventPlayers(e).indexOf(me.who) >= 0 && abeItems(e).length >= 2; });
+  if (seen === null) { if (events.length) lsSet(K_ABESEEN, list.map(function (e) { return e.id; })); return; }   // prima volta: niente scene vecchie
+  var hit = list.filter(function (e) { return seen.indexOf(e.id) < 0; })[0];
+  if (!hit) return;
+  seen.push(hit.id); lsSet(K_ABESEEN, seen.slice(-200));
+  if (typeof hit.abe.rev === "number" && now - hit.abe.rev > 2 * 86400000) return;   // verdetto vecchio
+  abeAnim(hit);
+}
+function abeAnim(ev) {
+  var res = abeResult(ev); if (!res || !res.length) return;
+  var old = document.querySelector(".duelanim"); if (old) old.remove();
+  var red = false; try { red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+  var firsts = res.filter(function (r) { return r.pos === 1; }), lastPos = res[res.length - 1].pos;
+  var lasts = lastPos > 1 ? res.filter(function (r) { return r.pos === lastPos; }) : [];
+  var ov = el("div", "duelanim abeanim"); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Verdetto della Alessandro Borghese Edition");
+  var box = el("div", "duelbox"); ov.appendChild(box);
+  var cap = el("div", "duelcap");
+  cap.appendChild(el("div", "t", "👨‍🍳 Il verdetto è servito: " + (firsts.length > 1 ? "vincono " : "vince ") + abeNames(firsts.map(function (r) { return r.who; })) + "!"));
+  if (lasts.length) {
+    var ph = pickFit(ABE_SCHERNO, ev).replace(/\{ultimo\}/g, abeNames(lasts.map(function (r) { return r.who; })))
+      .replace(/\{cosa\}/g, lasts[0].item.name).replace(/\{primo\}/g, abeNames(firsts.map(function (r) { return r.who; })));
+    cap.appendChild(el("div", "note trline", ph));
+  }
+  var done = false;
+  function close() { if (done) return; done = true; ov.remove(); setTimeout(abeSeenCheck, 300); }
+  ov.onclick = close;
+  document.body.appendChild(ov);
+  if (red || !window.requestAnimationFrame) { cap.style.opacity = 1; box.appendChild(cap); setTimeout(close, 7000); return; }
+  var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 340 250"); svg.setAttribute("aria-hidden", "true"); svg.style.display = "block"; svg.style.width = "100%";
+  svg.innerHTML = '<defs><clipPath id="abe-c16"><circle r="14"/></clipPath><clipPath id="abe-c11"><circle r="10"/></clipPath></defs>'
+    + '<rect x="0" y="0" width="340" height="250" rx="10" fill="#f6efe2"/>'
+    + '<text x="170" y="26" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5a3b1e">Il verdetto dello chef</text>'
+    + '<rect x="14" y="200" width="312" height="22" rx="5" fill="#9a6838"/><rect x="14" y="216" width="312" height="6" fill="#7a4d27"/>'
+    + '<g opacity=".25" stroke="#5a3b1e" stroke-width="1"><path d="M30 207 H120 M160 212 H250 M270 206 H310"/></g>'
+    + '<g class="abe-pod"></g><g class="abe-last" opacity="0"></g><g class="abe-board"></g>'
+    + '<g class="abe-cl" transform="translate(170,196)"><ellipse cx="0" cy="2" rx="44" ry="7" fill="#fff" stroke="#c9b48c"/>'
+    + '<path d="M-40 0 C-40 -44 40 -44 40 0 Z" fill="#cfd4d8" stroke="#8d969c" stroke-width="1.5"/>'
+    + '<path d="M-26 -10 C-24 -26 -12 -32 -2 -33" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/>'
+    + '<circle cx="0" cy="-36" r="5" fill="#b0b8be" stroke="#8d969c"/></g>';
+  function mk(t, at, pnt) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); if (pnt) pnt.appendChild(e); return e; }
+  function face(g, who, r) {
+    var c = mk("g", {}, g); mk("circle", { r: r + 1, fill: "#e8e2d2", stroke: "#fff", "stroke-width": 2 }, c);
+    var ix = state.names.indexOf(who), src = ix >= 0 ? faceSrc(ix) : "";
+    if (src) mk("image", { x: -r, y: -r, width: 2 * r, height: 2 * r, "clip-path": "url(#abe-c" + (r > 12 ? 16 : 11) + ")", preserveAspectRatio: "xMidYMid slice", href: src }, c);
+    else { var tx = mk("text", { y: 4, "text-anchor": "middle", style: "font-size:" + (r > 12 ? 13 : 11) + "px;font-weight:600;fill:#5a4a2a" }, c); tx.textContent = (dn(who) || "?").charAt(0).toUpperCase(); }
+    return c;
+  }
+  var pod = svg.querySelector(".abe-pod"), top3 = res.slice(0, 3), H = { 1: 66, 2: 46, 3: 32 }, X = [170, 95, 245], slots = [];
+  top3.forEach(function (r, i) {                                          // ex aequo: stessa altezza
+    var x = X[i], h = H[Math.min(r.pos, 3)], g = mk("g", { transform: "translate(" + x + ",230)", opacity: 0 }, pod);
+    mk("rect", { x: -34, y: -h, width: 68, height: h, fill: r.pos === 1 ? "#e9dcc2" : "#d8c3a0", stroke: "#b08a4a" }, g);
+    var n = mk("text", { x: 0, y: -h / 2 + 6, "text-anchor": "middle", style: "font-size:16px;font-weight:600;fill:#5a3b1e" }, g); n.textContent = r.pos;
+    mk("ellipse", { cx: 0, cy: -h - 4, rx: 26, ry: 6, fill: "#fff", stroke: "#c9b48c" }, g);
+    var f = face(g, r.who, 14); f.setAttribute("transform", "translate(0," + (-h - 26) + ")");
+    var pt = mk("text", { x: 0, y: -h - 48, "text-anchor": "middle", opacity: 0, style: "font-size:13px;font-weight:600;fill:#2e7d4f" }, g); pt.textContent = r.pts ? "+" + r.pts : "";
+    slots.push({ g: g, x: x, h: h, pt: pt, r: r });
+  });
+  var lastG = svg.querySelector(".abe-last");
+  var side = lasts.filter(function (r) { return top3.indexOf(r) < 0; })[0];
+  if (side) {
+    lastG.setAttribute("transform", "translate(308,200)");
+    mk("ellipse", { cx: 0, cy: -4, rx: 16, ry: 4, fill: "#fff", stroke: "#c9b48c" }, lastG);
+    var lf = face(lastG, side.who, 10); lf.setAttribute("transform", "translate(0,-22)");
+    var z = mk("text", { x: 0, y: -40, "text-anchor": "middle", style: "font-size:11px;fill:#8a6b4a" }, lastG); z.textContent = "0";
+  }
+  // asse di affettati misti (salame, coppa, lardo) per il vincitore
+  var win = slots.filter(function (s) { return s.r.pos === 1; })[0] || slots[0];
+  var board = mk("g", { transform: "translate(" + win.x + ",-40)" }, svg.querySelector(".abe-board"));
+  board.innerHTML = '<rect x="-24" y="-7" width="44" height="12" rx="3" fill="#b07a45" stroke="#7a4d27"/><rect x="20" y="-3" width="10" height="4" rx="2" fill="#b07a45" stroke="#7a4d27"/><circle cx="26" cy="-1" r="1.2" fill="#7a4d27"/>'
+    + '<g stroke="#7d1f1f" stroke-width=".8"><circle cx="-15" cy="-8" r="5" fill="#b3363a"/><circle cx="-6" cy="-9" r="5" fill="#b3363a"/></g>'
+    + '<g fill="#f3ead8"><circle cx="-16" cy="-9" r=".9"/><circle cx="-13" cy="-7" r=".8"/><circle cx="-6" cy="-10" r=".9"/><circle cx="-4" cy="-8" r=".8"/></g>'
+    + '<path d="M2 -8 c4 -5 11 -5 14 0 c-4 3 -10 3 -14 0z" fill="#c0505a" stroke="#8a2c35" stroke-width=".8"/><path d="M5 -8 c3 -2 6 -2 8 0" stroke="#f1d6d6" stroke-width=".9" fill="none"/>'
+    + '<rect x="-21" y="-4" width="9" height="3" rx="1" fill="#fbf7ef" stroke="#e2d6c0" stroke-width=".6"/><rect x="7" y="-4" width="9" height="3" rx="1" fill="#fbf7ef" stroke="#e2d6c0" stroke-width=".6"/>';
+  box.appendChild(svg); box.appendChild(cap); cap.style.opacity = 0;
+  var cl = svg.querySelector(".abe-cl"), T = [];
+  function at(ms, f) { T.push(setTimeout(function () { if (!done) f(); }, ms)); }
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  function tween(ms, dur, f) { at(ms, function () { var s = performance.now(); (function st(nw) { if (done) return; var t = Math.min(1, (nw - s) / dur); f(ease(t)); if (t < 1) requestAnimationFrame(st); })(s); }); }
+  tween(700, 900, function (t) { cl.setAttribute("transform", "translate(170," + (196 - 150 * t) + ")"); cl.style.opacity = 1 - t; });
+  var order = slots.slice().sort(function (a, b) { return b.r.pos - a.r.pos; });  // dal terzo al primo
+  order.forEach(function (s, i) {
+    var ms = 1600 + i * 700;
+    tween(ms, 500, function (t) { s.g.setAttribute("opacity", t); s.g.setAttribute("transform", "translate(" + s.x + "," + (230 - 30 * t) + ")"); });
+    at(ms + 500, function () { s.pt.setAttribute("opacity", 1); });
+  });
+  var bY = 200 - win.h + 2;                                              // sul piatto, sotto la faccia
+  tween(1600 + order.length * 700 + 100, 1000, function (t) { board.setAttribute("transform", "translate(" + win.x + "," + (-40 + (bY + 40) * t) + ") rotate(" + (-18 + 18 * t) + ")"); });
+  tween(1600 + order.length * 700 + 1200, 500, function (t) { lastG.setAttribute("opacity", t); });
+  at(1600 + order.length * 700 + 1600, function () { cap.style.opacity = 1; });
+  at(1600 + order.length * 700 + 9000, close);
+}
 // interruttore per gli amministratori (come la Messner Edition): spenta, cose e voti restano salvati ma non danno punti
 function abeSwitch(ev) {
   var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "abesw";
@@ -6348,7 +6459,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.55.20";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.56.20";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6434,7 +6545,8 @@ function rulesData() {
       "Le votazioni si aprono quando tutti hanno segnato la loro cosa (un amministratore pu\u00f2 aprirle prima: chi non ha segnato niente resta fuori dal podio, ma vota). Da quel momento l\u2019elenco \u00e8 chiuso.",
       "Ognuno vota le cose degli altri, non la propria: da 0 a " + ABE_MAX + ", a passi di 0,25, su quattro caratteristiche: " + ABE_CRIT.map(function (k) { return k[1].toLowerCase(); }).join(", ") + ". Si invia solo quando sono compilati tutti i voti; fino allo svelamento si possono cambiare.",
       "I voti sono segreti: non arrivano sui telefoni degli altri, nemmeno su quelli degli amministratori, finch\u00e9 un amministratore non svela il verdetto. Si pu\u00f2 svelare solo quando hanno votato tutti.",
-      "Si sommano tutti i voti ricevuti. Il primo prende " + ABE_PTS[0] + " punti, il secondo " + ABE_PTS[1] + ", il terzo " + ABE_PTS[2] + "; a pari punteggio stesso posto e stessi punti. Contano solo nella classifica individuale. Dopo lo svelamento si vedono i totali, non chi ha dato quale voto."
+      "Si sommano tutti i voti ricevuti. Il primo prende " + ABE_PTS[0] + " punti, il secondo " + ABE_PTS[1] + ", il terzo " + ABE_PTS[2] + "; a pari punteggio stesso posto e stessi punti. Contano solo nella classifica individuale. Dopo lo svelamento si vedono i totali, non chi ha dato quale voto.",
+      "Allo svelamento arriva una notifica a tutti i partecipanti e, aprendo l\u2019app, parte il verdetto dello chef: la campana si alza, sale il podio e il vincitore si prende l\u2019asse di affettati. L\u2019ultimo resta col piatto vuoto (e una frase tutta per lui)."
     ]],
     ["\ud83d\udca9 Wall of shame", [
       "L\u2019albo d\u2019oro di tutti i tempi, nella Home. Contano solo gli eventi conclusi.",
@@ -6740,6 +6852,7 @@ function vaiScroll() {
   }
   else if (v.s === "duel") t = document.querySelector('.duel[data-duel="' + v.x + '"]');
   else if (v.s === "ck") t = document.querySelector('[data-ck="' + v.x + '"]');
+  else if (v.s === "abe") t = document.querySelector(".card.abe");
   if (t) { try { t.scrollIntoView({ block: "start" }); } catch (e) { t.scrollIntoView(); } }
 }
 // rimedio per l'app ferma in sottofondo (iPhone): il service worker lascia l'indirizzo anche nella memoria del telefono
