@@ -2776,11 +2776,13 @@ function renderProfile(app) {
   t.oninput = function () { bio.desc = t.value; savePart(); };
   var nt0 = el("p", "note", "Il nome dell\u2019account tiene insieme catture, coppie, punti e accesso: non si cambia. Per farti chiamare diversamente usa il soprannome."); nt0.setAttribute("data-raw", "");
   var ok = el("button", "btn main", "Fatto"); ok.style.marginTop = "20px";
-  ok.onclick = function () { profEdit = false; render(); window.scrollTo(0, 0); };
-  [l1, n, nt0, nickBox(i), l2, f, l3, t, skEditor(bio), ok].forEach(function (x) { app.appendChild(x); });
+  var nb = nickBox(i);
+  ok.onclick = function () { if (!nb.commit()) return; profEdit = false; render(); window.scrollTo(0, 0); };   // anche il soprannome scritto si salva con "Fatto"
+  [l1, n, nt0, nb, l2, f, l3, t, skEditor(bio), ok].forEach(function (x) { app.appendChild(x); });
 }
 
 // riquadro "Soprannome" (profilo): lo cambia il pescatore stesso o un amministratore; vuoto = si vede il nome dell'account
+var NICK_OK = null;                                                       // profilo appena salvato: mostra "Soprannome salvato"
 function nickBox(i) {
   var w = el("div", "nickbox"); w.setAttribute("data-raw", ""); w.style.margin = "14px 0";
   var lb = el("label", "f", "Soprannome"); lb.htmlFor = "pnick";
@@ -2789,14 +2791,23 @@ function nickBox(i) {
   var bt = el("button", "btn small", "Salva soprannome"); bt.type = "button"; bt.style.marginTop = "8px";
   var msg = el("div", "note"); msg.setAttribute("role", "status");
   var nt = el("p", "note", "Si vede al posto di \u201c" + state.names[i] + "\u201d in tutta l\u2019app: classifiche, riquadri, chat, frasi e notifiche. Lascialo vuoto per usare il nome."); nt.style.margin = "4px 0 0";
-  bt.onclick = function () {
+  if (NICK_OK === i) { msg.className = "note"; msg.textContent = "\u2705 Soprannome salvato."; NICK_OK = null; }
+  // salva senza ridisegnare: true se \u00e8 a posto (anche se non \u00e8 cambiato), false se c'\u00e8 un errore (mostrato sotto)
+  w.commit = function () {
     var v = inp.value.trim(), e = nickErr(i, v);
-    if (e) { msg.className = "err"; msg.textContent = e; return; }
+    if (e) { msg.className = "err"; msg.textContent = e; try { inp.focus(); } catch (x) {} return false; }
+    if (v === nickOf(state.names[i])) return true;
     if (!state.bios[i]) state.bios[i] = { desc: "", fun: "" };
     if (v && v !== state.names[i]) state.bios[i].nick = v; else delete state.bios[i].nick;
-    savePart();
+    savePart(); NICK_OK = i;
+    return true;
+  };
+  bt.onclick = function () {
+    if (!w.commit()) return;
+    NICK_OK = i;
     var y = window.scrollY; render(); window.scrollTo(0, y);
   };
+  inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); bt.click(); } };
   [lb, inp, bt, msg, nt].forEach(function (x) { w.appendChild(x); });
   return w;
 }
@@ -6623,7 +6634,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.58.21";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.58.22";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
