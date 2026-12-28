@@ -1543,8 +1543,8 @@ function renderNew(app) {
   var s = el("input"); s.type = "date"; s.id = "evstart"; s.value = today();
   var l3 = el("label", "f", "Data di fine"); l3.htmlFor = "evend";
   var e = el("input"); e.type = "date"; e.id = "evend"; e.value = today();
-  s.onchange = function () { if (e.value < s.value) e.value = s.value; awBox.redraw(); updOne(); };
-  e.onchange = function () { awBox.redraw(); updOne(); };
+  s.onchange = function () { if (e.value < s.value) e.value = s.value; updRum(); };
+  e.onchange = function () { updRum(); };
   var err = el("div", "err"); err.setAttribute("role", "alert");
   var b = el("button", "btn main", "Crea evento"); b.style.marginTop = "20px";
   b.onclick = function () {
@@ -1554,7 +1554,7 @@ function renderNew(app) {
     if (e.value < s.value) { err.textContent = "La data di fine non può precedere quella di inizio."; return; }
     if (range(s.value, e.value).length > 366) { err.textContent = "L\u2019evento può durare al massimo 366 giorni."; return; }
     if (pls.length < 2) { err.textContent = "Scegli almeno 2 partecipanti."; return; }
-    var awOn = awDraft.allWith && awTurns(pls.length) > 0, rg = range(s.value, e.value);
+    var awOn = !rc.checked && awDraft.allWith && awTurns(pls.length) > 0, rg = range(s.value, e.value);   // con la Royal Rumble niente «Tutti con tutti»
     if (awOn && rg.some(function (d) { return !hoursOk(awDraft.hours[d]); })) { err.textContent = "Controlla gli orari: in ogni giorno l\u2019ora di fine deve venire dopo quella di inizio."; return; }
     var ev = { id: Date.now().toString(36), name: name, start: s.value, end: e.value, days: {}, fish: ids.slice(), players: pls.slice(), mode5: pls.length === 5 ? m5 : "2v2v1" };
     if (awOn) { ev.allWith = true; ev.hours = {}; rg.forEach(function (d) { ev.hours[d] = { from: awDraft.hours[d].from, to: awDraft.hours[d].to }; }); }
@@ -1563,6 +1563,7 @@ function renderNew(app) {
       if (!hoursOk(oh)) { err.textContent = "Controlla l\u2019orario: l\u2019ora di fine deve venire dopo quella di inizio."; return; }
       ev.hours = {}; ev.hours[rg[0]] = oh;
     }
+    if (rc.checked) ev.rumble = true;                                                           // Royal Rumble (3.61.22)
     if (abc.checked && !evMarsc(ev)) ev.messner = true;                                         // Reinhold Messner Edition
     if (abec.checked) ev.abe = { on: 1 };                                                       // Alessandro Borghese Edition
     events.push(ev); saveEvents(); go("event", ev.id);
@@ -1575,11 +1576,22 @@ function renderNew(app) {
   var mbox = el("div"); mbox.appendChild(el("label", "f", "Formato con 5 partecipanti"));
   mbox.appendChild(seg(["2 contro 2 contro 1", "3 contro 2"], 0, function (i) { m5 = i === 1 ? "3v2" : "2v2v1"; }));
   mbox.appendChild(el("p", "note", "2 contro 2 contro 1: due coppie e uno da solo a rotazione. 3 contro 2: un trio e una coppia; nel punteggio di squadra ogni pesce vale \u00d71,5 per la coppia e \u00d71 per il trio."));
-  function updM5() { mbox.style.display = pls.length === 5 ? "" : "none"; }
+  function updM5() { mbox.style.display = pls.length === 5 && !rc.checked ? "" : "none"; }
   var awDraft = { allWith: false, hours: {} };
   var awBox = awEditor(awDraft, function () { return s.value && e.value && e.value >= s.value ? range(s.value, e.value) : []; },
     function () { return pls.length; }, function () { updOne(); });
-  var pp = playerPicker(pls, function () { updM5(); awBox.redraw(); updOne(); }); updM5();
+  // Royal Rumble (3.61.22): casella anche qui; si spunta solo toccando la casella, come la Messner
+  var rl = el("div", "pick"); rl.style.marginTop = "14px"; rl.style.cursor = "default";
+  var rc = el("input"); rc.type = "checkbox"; rc.id = "rumchk"; rc.style.cursor = "pointer"; rc.setAttribute("aria-label", "Royal Rumble");
+  var rw = el("div"); rw.appendChild(el("span", "", "\ud83e\udd3c Royal Rumble"));
+  var rn = el("div", "note", "Niente coppie e niente sorteggio: ognuno pesca per s\u00e9 e conta solo il punteggio singolo. Gli amici si ritrovano al grotto."); rn.style.margin = "2px 0 0";
+  rw.appendChild(rn); rl.appendChild(rc); rl.appendChild(rw);
+  function updRum() {                                                           // con la Royal Rumble spariscono «Tutti con tutti» e il formato con 5
+    if (rc.checked) awBox.style.display = "none"; else awBox.redraw();
+    updM5(); updOne();
+  }
+  rc.onchange = updRum;
+  var pp = playerPicker(pls, function () { updRum(); }); updM5();
   // evento di un giorno: orario di pesca (i biscotti della fortuna arrivano dentro questo orario)
   var one = el("div"); one.style.marginTop = "14px";
   one.appendChild(el("label", "f", "Orario di pesca"));
@@ -1591,7 +1603,7 @@ function renderNew(app) {
   one.appendChild(ohr);
   one.appendChild(el("p", "note", "I biscotti della fortuna arrivano dentro questo orario."));
   function updOne() {                                                            // solo per un giorno, e non se gli orari li chiede gi\u00e0 \u00abTutti con tutti\u00bb
-    var oneDay = s.value && s.value === e.value, aw = awDraft.allWith && awTurns(pls.length) > 0;
+    var oneDay = s.value && s.value === e.value, aw = !rc.checked && awDraft.allWith && awTurns(pls.length) > 0;
     one.style.display = oneDay && !aw ? "" : "none";
   }
   var abl = el("div", "pick"); abl.style.marginTop = "14px"; abl.style.cursor = "default";   // Reinhold Messner Edition: si spunta solo toccando la casella
@@ -1612,7 +1624,7 @@ function renderNew(app) {
     abl.style.opacity = mz ? ".55" : ""; abx.style.display = mz ? "" : "none";
   }
   var pk = fishPicker(ids, function () { updAb(); }, false);
-  [l1, n, l2, s, l3, e, l0, nt0, pp, mbox, awBox, one, abl, abel, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
+  [l1, n, l2, s, l3, e, l0, nt0, pp, rl, mbox, awBox, one, abl, abel, l4, pk, b, err].forEach(function (x) { app.appendChild(x); });
   updOne();
 }
 
@@ -6704,7 +6716,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.60.22";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.61.22";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -6729,7 +6741,7 @@ function rulesData() {
     ]],
     ["\ud83d\udc65 Modalit\u00e0 di gioco", [
       "2 o 3 pescatori: ognuno pesca da solo. Niente coppie, conta solo il punteggio singolo.",
-      "\ud83e\udd3c Royal Rumble (con qualsiasi numero di pescatori): tutti contro tutti, niente coppie e niente sorteggio. Conta solo il punteggio singolo. La accende o la spegne un amministratore nell\u2019evento, ma solo prima di iniziare (nessuna coppia sorteggiata, nessuna cattura, biscotto o duello); se \u00e8 accesa, in cima all\u2019evento c\u2019\u00e8 l\u2019etichetta \u201c\ud83e\udd3c Royal Rumble: tutti contro tutti\u201d.",
+      "\ud83e\udd3c Royal Rumble (con qualsiasi numero di pescatori): tutti contro tutti, niente coppie e niente sorteggio. Conta solo il punteggio singolo. Si sceglie nel modulo \u201cNuovo evento\u201d oppure la accende o la spegne un amministratore nell\u2019evento, ma solo prima di iniziare (nessuna coppia sorteggiata, nessuna cattura, biscotto o duello); se \u00e8 accesa, in cima all\u2019evento c\u2019\u00e8 l\u2019etichetta \u201c\ud83e\udd3c Royal Rumble: tutti contro tutti\u201d.",
       "4 o 6 pescatori: si pesca in coppia.",
       "5 pescatori, \u201c2 contro 2 contro 1\u201d: due coppie e uno da solo, a rotazione, cos\u00ec tocca a tutti. Se l\u2019evento dura meno di 5 giorni, un amministratore pu\u00f2 cambiare le coppie durante la giornata con \u201cCambia coppie\u201d.",
       "5 pescatori, \u201c3 contro 2\u201d: un trio e una coppia. In 5 turni ognuno sta 2 volte in coppia e 3 volte in trio. Nel punteggio di squadra i pesci valgono \u00d71,5 per la coppia e \u00d71 per il trio (la coppia \u00e8 in inferiorit\u00e0 numerica, ci vuole un premio).",
