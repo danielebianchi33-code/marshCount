@@ -1397,6 +1397,20 @@ function anedFor(who, marsc) {
 }
 var LEGG_M = null;                                                          // frase scelta per il banner ("" = frase normale di LEGG, null = da decidere)
 // l'evento prevede il marscione tra i pesci?
+// ---------- A.A.A. ASSOCIAZIONE ANO ARROSSATO (3.60.22, deciso il 28.12.2026) ----------
+// Per Teo e Gabo, con marscione, pinocchio e storioni, tornano le regole dell'8.12.2026: niente "a vista" (e quindi
+// niente malus dell'ultima mezz'ora). Vale per la loro cattura sia nel singolo sia nella coppia; tutti gli altri regole nuove.
+// Disponibile solo con uno storione tra i pesci e Teo o Gabo tra i partecipanti; si cambia solo prima di iniziare (rumbleLocked).
+var AAA_WHO = ["Teo", "Gabo"];
+var AAA_FISH = /storion|pinocchi|marscion/i;
+function aaaAvail(ev) {
+  if (!ev) return false;
+  var st = (ev.fish || []).some(function (id) { return fish.some(function (f) { return f.id === id && /storion/i.test(f.name || ""); }); });
+  return st && eventPlayers(ev).some(function (p) { return AAA_WHO.indexOf(p) >= 0; });
+}
+function aaaOn(ev) { return !!ev && !!ev.aaa && aaaAvail(ev); }
+// la cattura di "who" di questo pesce segue le regole vecchie?
+function aaaFor(ev, who, f) { return aaaOn(ev) && AAA_WHO.indexOf(who) >= 0 && !!f && !!f.special && AAA_FISH.test(f.name || ""); }
 function evMarsc(ev) {
   return !!ev && (ev.fish || []).some(function (id) { return fish.some(function (f) { return f.id === id && /marscion/i.test(f.name || ""); }); });
 }
@@ -2089,6 +2103,7 @@ function renderEvent(app) {
   var done = Object.keys(ev.days).length;
   app.appendChild(el("p", "sub", shortDate(ev.start) + " \u2192 " + shortDate(ev.end) + " \u00b7 " + done + "/" + all.length + (solosOnly ? " giorni" : " giorni con coppie")));
   if (ev.rumble) app.appendChild(el("p", "messtag", "\ud83e\udd3c Royal Rumble: tutti contro tutti"));   // Royal Rumble
+  if (aaaOn(ev)) app.appendChild(el("p", "messtag", "\ud83d\udd25A.A.A. Associazione Ano Arrossato"));   // A.A.A. (testo voluto corto: suspense)
   if (walkOn(ev)) app.appendChild(el("p", "messtag", "\ud83d\udc63 Reinhold Messner Edition attiva"));   // si vede subito se \u00e8 accesa
   var qcb = quickCatchBox(ev); if (qcb) app.appendChild(qcb);              // \ud83d\udc1f Aggiungi cattura (evento in corso)
   var npl0 = eventPlayers(ev).length;
@@ -2158,7 +2173,8 @@ function renderEvent(app) {
     da.className = "awd";
     app.appendChild(da);
   }
-  if (adm) app.appendChild(rumbleSwitch(ev));                               // Royal Rumble: accesa / spenta (solo prima di iniziare)
+  if (adm) app.appendChild(rumbleSwitch(ev));
+  if (adm) app.appendChild(aaaSwitch(ev));                                  // A.A.A.: accesa / spenta (solo prima di iniziare)                               // Royal Rumble: accesa / spenta (solo prima di iniziare)
   if (adm) app.appendChild(messSwitch(ev));                                 // Reinhold Messner Edition: accesa / spenta
   if (adm) app.appendChild(abeSwitch(ev));                                  // Alessandro Borghese Edition: accesa / spenta
   if (adm) app.appendChild(msgBox(ev));                                      // messaggio scritto a mano ai partecipanti
@@ -2862,6 +2878,7 @@ function syncBuild() {
     if (ev.allWith) er.allWith = true;                 // tutti pescano con tutti
     if (ev.hours && Object.keys(ev.hours).length) er.hours = ev.hours;   // orari di pesca per giorno (un elenco vuoto non si invia)
     if (ev.rumble) er.rumble = true;                   // Royal Rumble
+    if (ev.aaa) er.aaa = true;                         // A.A.A.
     if (ev.messner) er.messner = true;                 // Reinhold Messner Edition
     if (ev.abe && Object.keys(ev.abe).length) er.abe = ev.abe;   // Alessandro Borghese Edition (on, open, edit, rev)
     if (ev.reveal && Object.keys(ev.reveal).length) er.reveal = ev.reveal;   // giorni svelati a mano
@@ -2950,6 +2967,7 @@ function syncPut(r) {
     if (v.mode5) ev.mode5 = v.mode5;
     ev.allWith = !!v.allWith;
     if (v.rumble) ev.rumble = true; else delete ev.rumble;               // Royal Rumble
+    if (v.aaa) ev.aaa = true; else delete ev.aaa;                        // A.A.A.
     if (v.hours) ev.hours = v.hours;
     ev.messner = !!(v.messner || v.borghese);                            // "borghese" = nome vecchio (fino alla 3.54.19)
     delete ev.borghese;
@@ -5127,6 +5145,23 @@ function rumbleSwitch(ev) {
   }));
   return da;
 }
+// interruttore A.A.A. per gli amministratori: niente spiegazioni (suspense voluta dall'utente)
+function aaaSwitch(ev) {
+  var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "aaasw";
+  var av = aaaAvail(ev), lock = rumbleLocked(ev);
+  da.appendChild(el("summary", "", "\ud83d\udd25A.A.A. Associazione Ano Arrossato \u00b7 " + (!av ? "non disponibile" : ev.aaa ? "attiva" : "spenta")));
+  if (lock) { da.appendChild(el("p", "note", "L\u2019evento \u00e8 gi\u00e0 iniziato: non si pu\u00f2 pi\u00f9 " + (ev.aaa ? "spegnere." : "accendere."))); return da; }
+  if (!av && !ev.aaa) return da;
+  da.appendChild(seg(["Spenta", "Attiva"], ev.aaa ? 1 : 0, function (i) {
+    var on = i === 1;
+    var back = function () { var y0 = window.scrollY; render(); window.scrollTo(0, y0); var x0 = document.querySelector("details.aaasw"); if (x0) x0.open = true; };
+    if (on === !!ev.aaa || rumbleLocked(ev) || (on && !aaaAvail(ev))) { back(); return; }
+    if (!confirm((on ? "Accendere" : "Spegnere") + " l\u2019A.A.A. in \u00ab" + ev.name + "\u00bb?")) { back(); return; }
+    if (on) ev.aaa = true; else delete ev.aaa;
+    saveEvents(); back();
+  }));
+  return da;
+}
 function messSwitch(ev) {
   var da = el("details"); da.style.marginTop = "0"; da.style.marginBottom = "18px"; da.className = "messsw";
   var mz = evMarsc(ev);
@@ -6669,7 +6704,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.59.22";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.60.22";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
@@ -7704,7 +7739,7 @@ function dayPairs(ev, d, pairs) {
         var t = f.tiers[i];
         panel.appendChild(el("div", "note", f.name + " \u00b7 " + tierLabel(f, i) + " \u00b7 " + o[0].toLowerCase() + ": dove l\u2019ha preso " + name + "?"));
         panel.appendChild(photoBarEl(function () { return pendingPhoto; }, function (v) { pendingPhoto = v; }));
-        [["A vista", "vista", -PEN_VISTA], ["Sottoriva", "sottoriva", -PENM], ["Batimetrie importanti", "profondo", 0]].sort(function (a, b) { return a[2] - b[2]; }).forEach(function (x) {
+        [["A vista", "vista", -PEN_VISTA], ["Sottoriva", "sottoriva", -PENM], ["Batimetrie importanti", "profondo", 0]].filter(function (x) { return !(x[1] === "vista" && aaaFor(ev, name, f)); }).sort(function (a, b) { return a[2] - b[2]; }).forEach(function (x) {   // A.A.A.: per Teo e Gabo niente "a vista"
           var pts = r2(Math.max(0, t.points + o[2] + x[2]));
           var lm = x[1] === "vista" ? lateMode(ev, d) : "no", base = pts;
           if (lm === "si") pts = r2(Math.max(0, t.points + o[2] + x[2] - PEN_LATE));
