@@ -3047,9 +3047,18 @@ function syncPut(r) {
 function syncApply(meta, recs, detect) {
   if (detect) syncDetect(meta);                       // le modifiche locali non ancora inviate vincono sulle più vecchie
   var pr = { part: 0, fish: 1, ev: 2, day: 3, catch: 4, ck: 5, idea: 6, face: 7, step: 8, duel: 9, ntf: 10, mis: 11, mtry: 12, chat: 13, pan: 14, abp: 15, abv: 16 };
+  // Borghese (3.61.23): dopo lo svelamento i voti veri arrivano con lo stesso "modificato" di quelli nascosti ({hid:1}).
+  // Se sul telefono c'\u00e8 ancora il voto nascosto, quello vero si prende comunque.
+  function abvFix(r) {
+    if (r.k.indexOf("abv:") !== 0 || r.d) return false;
+    var p = r.k.split(":"), e = events.find(function (x) { return x.id === p[1]; });
+    var lv = e && e.abeVotes && e.abeVotes[p.slice(2).join(":")];
+    if (!(lv && lv.hid)) return false;
+    try { var nv = JSON.parse(r.v); return !!(nv && nv.v && !nv.hid); } catch (x) { return false; }
+  }
   recs = recs.filter(function (r) {
     var m = meta.recs[r.k];
-    return pr[r.k.split(":")[0]] !== undefined && !(m && !m.force && m.u >= r.u);
+    return pr[r.k.split(":")[0]] !== undefined && (!(m && !m.force && m.u >= r.u) || abvFix(r));
   });
   recs.sort(function (a, b) { return pr[a.k.split(":")[0]] - pr[b.k.split(":")[0]]; });
   SYNC.applying = true;
@@ -6716,7 +6725,7 @@ function reelUnlock() {
 }
 try { document.addEventListener("pointerdown", reelUnlock); document.addEventListener("touchend", reelUnlock); } catch (e) {}
 
-var APP_VERSION = "3.61.22";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
+var APP_VERSION = "3.61.23";                                              // versione dell'app (pi\u00e8 di pagina e regolamento)
 // ---------- REGOLAMENTO: modalit\u00e0 di gioco, punteggi e specialit\u00e0 ----------
 // REGOLA DI PROGETTO: ogni volta che si aggiunge o cambia una funzione di gioco, va aggiornato anche questo regolamento.
 // I numeri vengono dalle costanti dell'app (PENM, BONUS_SECCA, PEN, WALK_PTS, CK_HOUR, SHAME_PTS...), cos\u00ec restano allineati.
